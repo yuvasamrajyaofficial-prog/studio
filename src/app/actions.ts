@@ -1,38 +1,93 @@
 'use server';
 
-import { summarizeScripture } from '@/ai/flows/contextual-scripture-summarization';
-import { translateText } from '@/ai/flows/translate-text-flow';
-import { emotionScriptureSearch, type EmotionSearchInput } from '@/ai/flows/emotion-scripture-search';
-import { generateSpeech, type GenerateSpeechInput } from '@/ai/flows/tts-flow';
 import {
   SummarizeScriptureInputSchema,
+  SummarizeScriptureOutputSchema,
   TranslateTextInputSchema,
   type SummarizeScriptureInput,
   type TranslateTextInput,
 } from '@/ai/schemas';
+import {
+  callGeminiGenerateContent,
+  getServerGeminiApiKey,
+  pcm16Base64ToWavDataUri,
+} from '@/lib/ai/gemini-rest';
 import { z } from 'zod';
+
+const EmotionResultSchema = z.object({
+  title: z.string(),
+  tradition: z.string(),
+  verse: z.string(),
+  verseRef: z.string(),
+  reason: z.string(),
+  yuga: z.string(),
+});
+
+const EmotionSearchOutputSchema = z.object({
+  results: z.array(EmotionResultSchema).min(1).max(5),
+  emotionSummary: z.string(),
+});
 
 export async function getScriptureSummaryAction(
   input: SummarizeScriptureInput
 ) {
   try {
-    // Validate input against the Zod schema to ensure type safety and prevent injection.
     const validatedInput = SummarizeScriptureInputSchema.parse(input);
 
-    // RAG-Lite: Inject context if on a chapter page
-    if (validatedInput.pageContext?.path?.includes('/chapter/')) {
-      const { MOCK_CHAPTER } = await import('@/lib/mock-data');
-      const chapterText = MOCK_CHAPTER.verses.map(v => 
-        `Verse ${v.number}: ${v.translations[0].text} (${v.meaning || ''})`
-      ).join('\n');
-      
-      validatedInput.scriptureContent = `Context from current chapter (${MOCK_CHAPTER.title}):\n${chapterText}\n\nUser Query: ${validatedInput.scriptureContent}`;
+    if (!getServerGeminiApiKey()) {
+      return {
+        error: 'Server AI key is not configured yet. Please configure your own AI key in Settings -> AI.',
+        summary: null,
+        biasContext: null,
+      };
     }
 
-    const result = await summarizeScripture(validatedInput);
+    let scriptureContent = validatedInput.scriptureContent;
+    if (validatedInput.pageContext?.path?.includes('/chapter/')) {
+      const { MOCK_CHAPTER } = await import('@/lib/mock-data');
+      const chapterText = MOCK_CHAPTER.verses
+        .map((v) => `Verse ${v.number}: ${v.translations[0].text} (${v.meaning || ''})`)
+        .join('\n');
+      scriptureContent = `Context from current chapter (${MOCK_CHAPTER.title}):\n${chapterText}\n\nUser Query: ${scriptureContent}`;
+    }
 
-    // Ensure the AI returns a valid, non-empty result.
-    if (!result || !result.summary || !result.biasContext) {
+    const userLines = [
+      validatedInput.userContext?.name ? `Name: ${validatedInput.userContext.name}` : '',
+      validatedInput.userContext?.soulId ? `Soul ID: ${validatedInput.userContext.soulId}` : '',
+      validatedInput.userContext?.interests?.length
+        ? `Interests: ${validatedInput.userContext.interests.join(', ')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const pageLines = [
+      validatedInput.pageContext?.path ? `Current Page: ${validatedInput.pageContext.path}` : '',
+      validatedInput.pageContext?.title ? `Page Title: ${validatedInput.pageContext.title}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const prompt = `You are an expert in ancient scriptures and spiritual wisdom. Provide a concise summary or answer tailored to the selected era and category, plus thoughtful bias/context notes.
+
+${userLines ? `User Context:\n${userLines}\n` : ''}${pageLines ? `Page Context:\n${pageLines}\n` : ''}Scripture Content / User Query: ${scriptureContent}
+Era: ${validatedInput.era}
+Category: ${validatedInput.category}
+
+Return JSON matching:
+{
+  "summary": "Your concise summary or answer here",
+  "biasContext": "Your historical/philosophical perspective and bias analysis here"
+}`;
+
+    const { text } = await callGeminiGenerateContent({
+      model: 'gemini-2.0-flash',
+      prompt,
+      responseMimeType: 'application/json',
+    });
+
+    const parsed = text ? SummarizeScriptureOutputSchema.safeParse(JSON.parse(text)) : null;
+    if (!parsed || !parsed.success) {
       return {
         error: 'The AI failed to generate a valid summary. Please try again.',
         summary: null,
@@ -40,11 +95,14 @@ export async function getScriptureSummaryAction(
       };
     }
 
-    return { error: null, summary: result.summary, biasContext: result.biasContext };
+    return {
+      error: null,
+      summary: parsed.data.summary,
+      biasContext: parsed.data.biasContext,
+    };
   } catch (error) {
     console.error('Error in getScriptureSummaryAction:', error);
 
-    // Handle validation errors specifically.
     if (error instanceof z.ZodError) {
       return {
         error: 'Invalid input provided. Please refresh and try again.',
@@ -53,7 +111,6 @@ export async function getScriptureSummaryAction(
       };
     }
 
-    // Return a generic error message for all other cases to avoid leaking implementation details.
     return {
       error: 'An unexpected error occurred while generating the summary.',
       summary: null,
@@ -65,16 +122,28 @@ export async function getScriptureSummaryAction(
 export async function translateTextAction(input: TranslateTextInput) {
   try {
     const validatedInput = TranslateTextInputSchema.parse(input);
-    const result = await translateText(validatedInput);
 
-    if (!result || !result.translatedText) {
+    if (!getServerGeminiApiKey()) {
+      return {
+        error: 'Server AI key is not configured yet.',
+        translatedText: null,
+      };
+    }
+
+    const prompt = `Translate the following text from ${validatedInput.sourceLang} to ${validatedInput.targetLang}.\n\nInput Text:\n${validatedInput.text}\n\nOnly return the translated text, with no additional commentary or explanations.`;
+    const { text } = await callGeminiGenerateContent({
+      model: 'gemini-2.0-flash',
+      prompt,
+    });
+
+    if (!text) {
       return {
         error: 'The AI failed to generate a valid translation.',
         translatedText: null,
       };
     }
 
-    return { error: null, translatedText: result.translatedText };
+    return { error: null, translatedText: text };
   } catch (error) {
     console.error('Error in translateTextAction:', error);
 
@@ -97,9 +166,54 @@ export async function emotionSearchAction(query: string) {
     if (!query || query.trim().length === 0) {
       return { error: 'Please enter a feeling or situation.', data: null };
     }
-    const input: EmotionSearchInput = { query: query.trim() };
-    const result = await emotionScriptureSearch(input);
-    return { error: null, data: result };
+
+    if (!getServerGeminiApiKey()) {
+      return {
+        error: 'Server AI key is not configured yet. Please try keyword search or configure GEMINI_API_KEY.',
+        data: null,
+      };
+    }
+
+    const prompt = `You are MALOLA — a wise, compassionate guide drawing from 5,000 years of universal wisdom across all human civilizations.
+
+A seeker has come to you with this feeling or situation:
+"${query.trim().slice(0, 500)}"
+
+Your task:
+1. Acknowledge their emotional state with empathy (2-3 sentences).
+2. Find 3 to 5 passages from world scriptures (Vedic, Buddhist, Stoic, Taoist, Biblical, Quranic, Indigenous, etc.) that speak directly to this emotion.
+3. For each passage, provide: title, tradition, verse (translated to English), verseRef, reason, and yuga ("satya", "treta", "dwapara", or "kali").
+
+Return JSON matching:
+{
+  "emotionSummary": "...",
+  "results": [
+    {
+      "title": "...",
+      "tradition": "...",
+      "verse": "...",
+      "verseRef": "...",
+      "reason": "...",
+      "yuga": "kali"
+    }
+  ]
+}`;
+
+    const { text } = await callGeminiGenerateContent({
+      model: 'gemini-2.0-flash',
+      prompt,
+      responseMimeType: 'application/json',
+    });
+
+    const parsed = text ? EmotionSearchOutputSchema.safeParse(JSON.parse(text)) : null;
+    if (!parsed || !parsed.success) {
+      return {
+        error: 'Unable to search scriptures right now. Please try again.',
+        data: null,
+      };
+    }
+
+    return { error: null, data: parsed.data };
   } catch (error) {
     console.error('Error in emotionSearchAction:', error);
     return {
@@ -114,11 +228,40 @@ export async function generateVerseAudioAction(text: string) {
     if (!text || text.trim().length === 0) {
       return { error: 'No text provided for narration.', audio: null };
     }
-    // Limit text length to avoid excessive API usage
+
+    if (!getServerGeminiApiKey()) {
+      return {
+        error: 'Server AI audio narration requires GEMINI_API_KEY configuration.',
+        audio: null,
+      };
+    }
+
     const truncated = text.trim().slice(0, 1000);
-    const input: GenerateSpeechInput = { text: truncated, voice: 'Algenib' };
-    const result = await generateSpeech(input);
-    return { error: null, audio: result.audio };
+    const { parts } = await callGeminiGenerateContent({
+      model: 'gemini-2.5-flash-preview-tts',
+      prompt: truncated,
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: 'Algenib' },
+          },
+        },
+      },
+    });
+
+    const inlineAudio = parts.find((p) => p.inlineData?.data)?.inlineData;
+    if (!inlineAudio?.data) {
+      return { error: 'Audio narration was not returned by the model.', audio: null };
+    }
+
+    const mimeType = inlineAudio.mimeType || '';
+    const audio =
+      mimeType.includes('wav')
+        ? `data:${mimeType};base64,${inlineAudio.data}`
+        : pcm16Base64ToWavDataUri(inlineAudio.data);
+
+    return { error: null, audio };
   } catch (error) {
     console.error('Error in generateVerseAudioAction:', error);
     return {

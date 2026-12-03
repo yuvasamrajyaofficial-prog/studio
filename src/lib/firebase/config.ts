@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import type { Firestore } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 import { firebaseConfig as fallbackFirebaseConfig } from '@/firebase/config';
 
@@ -16,29 +16,27 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || fallbackFirebaseConfig.appId,
 };
 
+const isBrowser = typeof window !== 'undefined';
 const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
 let app: FirebaseApp | undefined;
 let authInstance: Auth | undefined;
-let dbInstance: Firestore | undefined;
 let storageInstance: FirebaseStorage | undefined;
 
-if (hasFirebaseConfig) {
+// Firebase client SDKs (Auth & Storage) only run in the browser; keeping them out of SSR/Workers
+// prevents server-side isolate initialization issues while preserving Cloudflare D1 data paths.
+if (isBrowser && hasFirebaseConfig) {
   try {
-    // Initialize Firebase (singleton pattern to avoid multiple instances)
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     authInstance = getAuth(app);
-    dbInstance = getFirestore(app);
     storageInstance = getStorage(app);
   } catch (error) {
-    if (typeof window !== 'undefined') {
-      console.error('Failed to initialize Firebase client SDK:', error);
-    }
+    console.error('Failed to initialize Firebase client SDK:', error);
   }
 }
 
 export const auth = authInstance as Auth;
-export const db = dbInstance as Firestore;
+export const db = undefined as unknown as Firestore;
 export const storage = storageInstance as FirebaseStorage;
 
 export default app as FirebaseApp;
