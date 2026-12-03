@@ -10,6 +10,7 @@ import { Calendar, Clock, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getBlogs } from "@/lib/blogs/actions";
 import { BlogPost } from "@/lib/admin/blog-actions";
+import { formatDisplayDate } from "@/lib/utils";
 
 const categories = ["All", "Philosophy", "Wellness", "Spiritual Growth", "Ayurveda", "Culture", "History"];
 
@@ -78,7 +79,7 @@ export default function BlogsPage() {
                         </Badge>
                       )}
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Calendar className="h-3 w-3" /> {new Date(featuredPost.createdAt?.seconds * 1000).toLocaleDateString()}
+                        <Calendar className="h-3 w-3" /> {formatDisplayDate(featuredPost.createdAt)}
                       </span>
                     </div>
                     <h2 className="text-3xl font-bold font-headline mb-4 hover:text-primary transition-colors">
@@ -139,7 +140,7 @@ export default function BlogsPage() {
                       <div className="flex items-center justify-between mb-2">
                         <Badge variant="outline">{post.tags?.[0] || 'General'}</Badge>
                         <span className="text-xs text-muted-foreground">
-                          {post.createdAt?.seconds ? new Date(post.createdAt.seconds * 1000).toLocaleDateString() : ''}
+                          {formatDisplayDate(post.createdAt)}
                         </span>
                       </div>
                       <CardTitle className="font-headline text-xl line-clamp-2">

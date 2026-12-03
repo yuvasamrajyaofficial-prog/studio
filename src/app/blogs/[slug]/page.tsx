@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { getBlogBySlug } from "@/lib/blogs/actions";
 import { BlogPost } from "@/lib/admin/blog-actions";
+import { formatDisplayDate } from "@/lib/utils";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Badge } from "@/components/ui/badge";
@@ -106,7 +107,7 @@ export default function BlogDetailsPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4" />
-                <span>{blog.createdAt?.seconds ? new Date(blog.createdAt.seconds * 1000).toLocaleDateString() : 'Unknown Date'}</span>
+                <span>{formatDisplayDate(blog.createdAt, 'Unknown Date')}</span>
               </div>
             </div>
           </div>

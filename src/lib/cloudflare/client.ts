@@ -1,5 +1,3 @@
-import { auth } from '@/lib/firebase/config';
-
 const DEFAULT_API_BASE =
   process.env.NEXT_PUBLIC_CLOUDFLARE_API_URL ||
   process.env.CLOUDFLARE_API_URL ||
@@ -13,11 +11,12 @@ async function getFirebaseIdToken(): Promise<string | null> {
   if (typeof window === 'undefined') {
     return null;
   }
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    return null;
-  }
   try {
+    const { auth } = await import('@/lib/firebase/config');
+    const currentUser = auth?.currentUser;
+    if (!currentUser) {
+      return null;
+    }
     return await currentUser.getIdToken();
   } catch {
     return null;
