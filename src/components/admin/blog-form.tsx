@@ -8,8 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { BlogPost } from "@/lib/admin/blog-actions";
 import { X } from "lucide-react";
-import { getScriptures } from "@/lib/admin/actions";
-import type { Scripture } from "@/types/schema";
+import { getAllScriptures } from "@/lib/admin/scripture-actions";
+import type { Scripture } from "@/types/scripture";
 
 interface BlogFormProps {
   initialData?: Partial<BlogPost>;
@@ -41,7 +41,7 @@ export function BlogForm({ initialData, onSubmit, onCancel, isSubmitting = false
   useEffect(() => {
     async function loadScriptures() {
       try {
-        const list = await getScriptures();
+        const list = await getAllScriptures();
         setScriptures(list as Scripture[]);
       } catch (err) {
         console.error("Failed to load scriptures:", err);

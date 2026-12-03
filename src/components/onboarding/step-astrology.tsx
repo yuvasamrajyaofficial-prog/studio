@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { format } from 'date-fns';
+import { calculateSoulID } from '@/lib/soul-id-calculator';
 
 const formSchema = z.object({
   dateOfBirth: z.date({ required_error: 'Date of birth is required' }),
@@ -60,15 +61,20 @@ export default function StepAstrology({ onComplete }: StepAstrologyProps) {
   function onSubmit(values: z.infer<typeof formSchema>) {
     const formattedDate = format(values.dateOfBirth, 'yyyy-MM-dd');
     const formattedTime = `${hour}:${minute} ${period}`;
-    
+
+    const computed = calculateSoulID({
+      dateOfBirth: formattedDate,
+      timeOfBirth: formattedTime,
+      placeOfBirth: values.placeOfBirth,
+    });
+
     setAstrologyData({
       dateOfBirth: formattedDate,
       timeOfBirth: formattedTime,
       placeOfBirth: values.placeOfBirth,
-      // Mock astrological calculations
-      lagna: 'Taurus',
-      rashi: 'Leo',
-      nakshatra: 'Magha',
+      lagna: computed.astrology.lagna,
+      rashi: computed.astrology.rashi,
+      nakshatra: computed.astrology.nakshatra,
     });
     onComplete();
   }

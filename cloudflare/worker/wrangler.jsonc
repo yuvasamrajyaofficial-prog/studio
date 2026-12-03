@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "malola-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "studio-2676120085-8f624",
+    "ADMIN_EMAIL": "ph293815@gmail.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "malola-db",
+      "database_id": "00eb9afa-9a2d-4768-be2a-9202547df4c0"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "d38c9858f9974c04a7618f2fd51d9460"
+    }
+  ]
+}

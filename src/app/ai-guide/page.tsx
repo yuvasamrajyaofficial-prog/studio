@@ -20,7 +20,6 @@ import {
 import { generateAIResponse, AIMessage } from '@/lib/ai/client';
 import { useToast } from '@/hooks/use-toast';
 import { buildSpiritualContext } from '@/lib/ai/spiritual-context';
-import { getUserProfile } from '@/lib/firebase/firestore';
 
 interface Chat {
   id: string;
@@ -32,7 +31,7 @@ interface Chat {
 
 export default function AIGuidePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [chats, setChats] = useState<Chat[]>([]);
@@ -46,12 +45,13 @@ export default function AIGuidePage() {
 
   // Redirect if not authenticated
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       router.push('/login');
     } else {
       loadChats();
     }
-  }, [user, router]);
+  }, [user, authLoading, router]);
 
   // Auto-create new chat on mount if no chats exist
   useEffect(() => {
@@ -173,8 +173,7 @@ export default function AIGuidePage() {
       }]);
 
       // Get user profile for context
-      const userProfile = await getUserProfile(user.uid);
-      const systemPrompt = buildSpiritualContext(userProfile);
+      const systemPrompt = await buildSpiritualContext(user.uid);
 
       // Prepare messages for AI (include system prompt)
       const aiMessages: AIMessage[] = [

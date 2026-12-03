@@ -3,7 +3,23 @@ rules_version = '2';
 /**
  * MALOLA - Firestore Security Rules
  * Comprehensive rules for all application features
- * Last updated: 2026-07-26
+ * Last updated: 2026-07-29
+ * 
+ * Collections covered:
+ *   users (+ likes, chatHistory subcollections)
+ *   scriptures (+ chapters + verses subcollections)
+ *   chapters (flat collection used by CMS)
+ *   verses (flat collection used by CMS)
+ *   blogs
+ *   posts (+ comments subcollection)
+ *   comments (flat collection)
+ *   reports
+ *   wisdom
+ *   dailyWisdom
+ *   media
+ *   appConfig
+ *   system_config
+ *   aiSettings
  */
 
 service cloud.firestore {
@@ -38,7 +54,7 @@ service cloud.firestore {
       return fields.toSet().difference(data.keys().toSet()).size() == 0;
     }
 
-    function isValidSize(data, maxSize) {
+    function isValidSize(maxSize) {
       return request.resource.size() < maxSize;
     }
 
@@ -53,20 +69,26 @@ service cloud.firestore {
       allow create: if isOwner(userId) 
         && hasRequiredFields(request.resource.data, ['uid', 'email'])
         && request.resource.data.uid == userId
-        && isValidSize(request.resource.data, 500000);
+        && isValidSize(500000);
       
       allow update: if (isExistingOwner(userId) || isAdminUser())
-        && isValidSize(request.resource.data, 500000);
+        && isValidSize(500000);
       
       allow delete: if isExistingOwner(userId) || isAdminUser();
 
+      // User Likes
       match /likes/{likeId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // AI Chat History
+      match /chatHistory/{chatId} {
         allow read, write: if isOwner(userId);
       }
     }
 
     // ============================================
-    // COMMUNITY PLATFORM (Posts, Comments, Reports)
+    // COMMUNITY PLATFORM
     // ============================================
 
     match /posts/{postId} {
@@ -75,7 +97,7 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && hasRequiredFields(request.resource.data, ['authorId', 'content'])
         && request.resource.data.authorId == request.auth.uid
-        && isValidSize(request.resource.data, 100000);
+        && isValidSize(100000);
 
       allow update: if isSignedIn() && (
         (resource.data.authorId == request.auth.uid) ||
@@ -84,6 +106,7 @@ service cloud.firestore {
 
       allow delete: if resource.data.authorId == request.auth.uid || isAdminUser();
 
+      // Comments Subcollection (nested under posts)
       match /comments/{commentId} {
         allow get, list: if true;
         allow create: if isSignedIn()
@@ -93,13 +116,23 @@ service cloud.firestore {
       }
     }
 
+    // Comments (flat collection)
+    match /comments/{commentId} {
+      allow get, list: if true;
+      allow create: if isSignedIn()
+        && hasRequiredFields(request.resource.data, ['authorId', 'content'])
+        && request.resource.data.authorId == request.auth.uid;
+      allow update, delete: if resource.data.authorId == request.auth.uid || isAdminUser();
+    }
+
+    // Community Reports
     match /reports/{reportId} {
       allow create: if isSignedIn();
       allow read, update, delete: if isAdminUser();
     }
 
     // ============================================
-    // SCRIPTURES (PUBLIC CONTENT)
+    // SCRIPTURES (Subcollection Model)
     // ============================================
 
     match /scriptures/{scriptureId} {
@@ -115,6 +148,18 @@ service cloud.firestore {
           allow write: if isAdminUser();
         }
       }
+    }
+
+    // Chapters (flat collection - used by CMS admin)
+    match /chapters/{chapterId} {
+      allow get, list: if true;
+      allow write: if isAdminUser();
+    }
+
+    // Verses (flat collection - used by CMS admin)
+    match /verses/{verseId} {
+      allow get, list: if true;
+      allow write: if isAdminUser();
     }
 
     // ============================================
@@ -141,6 +186,15 @@ service cloud.firestore {
     }
 
     // ============================================
+    // MEDIA VAULT
+    // ============================================
+
+    match /media/{mediaId} {
+      allow get, list: if true;
+      allow write: if isAdminUser();
+    }
+
+    // ============================================
     // SYSTEM CONFIGURATION
     // ============================================
 
@@ -155,15 +209,6 @@ service cloud.firestore {
     }
 
     // ============================================
-    // MEDIA VAULT
-    // ============================================
-
-    match /media/{mediaId} {
-      allow read, list: if true;
-      allow write: if isAdminUser();
-    }
-
-    // ============================================
     // AI SETTINGS (USER API KEYS)
     // ============================================
 
@@ -174,8 +219,9 @@ service cloud.firestore {
     }
 
     // ============================================
-    // FALLBACK RULE
+    // FALLBACK — DENY ALL
     // ============================================
+
     match /{document=**} {
       allow read, write: if false;
     }

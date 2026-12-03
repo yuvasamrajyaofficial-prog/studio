@@ -3,8 +3,7 @@
  * Format: @username_xxxx where xxxx is a 4-character unique suffix
  */
 
-import { db } from './firebase/config';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { cfFetch } from './cloudflare/client';
 
 /**
  * Generate username from email
@@ -44,14 +43,14 @@ function generateUniqueSuffix(email: string, uid: string): string {
 }
 
 /**
- * Check if a Soul ID already exists in Firestore
+ * Check if a Soul ID already exists in Cloudflare D1
  */
 async function soulIDExists(soulID: string): Promise<boolean> {
   try {
-    const usersRef = collection(db, 'users');
-    const q = query(usersRef, where('soulID.shortId', '==', soulID));
-    const snapshot = await getDocs(q);
-    return !snapshot.empty;
+    const res = await cfFetch<{ exists: boolean }>(
+      `/api/users/soul-id-exists?shortId=${encodeURIComponent(soulID)}`
+    );
+    return Boolean(res.exists);
   } catch (error) {
     console.error('Error checking Soul ID existence:', error);
     return false;

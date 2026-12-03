@@ -1,0 +1,26 @@
+Proprietary Software License
+
+Copyright (c) 2026 Prashant B Hiremath (Yuvasamrajya / MALOLA). All rights reserved.
+
+This repository and all associated source code, documentation, media assets,
+and backend configurations ("Software") are the proprietary and confidential
+property of Prashant B Hiremath.
+
+1. Restrictions
+   Without express prior written permission from the copyright holder, you may NOT:
+   - Copy, reproduce, distribute, publish, or sublicense the Software;
+   - Modify, adapt, or create derivative works from the Software;
+   - Use the Software for commercial purposes or deploy hosted instances;
+   - Remove or alter any copyright, trademark, or proprietary notices.
+
+2. Contributor & Authorized Access
+   Access to this repository is granted solely to authorized contributors and
+   systems configured by the repository owner (including automated CI/CD
+   deployments to Cloudflare Workers and Google Play Console).
+
+3. Disclaimer
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+For licensing inquiries, contact: ph293815@gmail.com

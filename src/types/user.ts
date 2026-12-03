@@ -22,6 +22,7 @@ export interface CulturalContext {
   country: CountryCode;
   languages: string[];
   religion?: Religion;
+  tradition?: string;
   culturalBackground?: string; // e.g., "Sanatana", "Zen"
   interests: UserInterest[];
   consentFlags: ConsentFlags;
@@ -76,6 +77,7 @@ export interface UserStats {
 }
 
 export interface UserPreferences {
+  displayName?: string;
   theme?: 'light' | 'dark' | 'system';
   language?: string;
   notifications?: {
@@ -85,22 +87,45 @@ export interface UserPreferences {
   };
 }
 
+export interface UserRegistration {
+  country?: string;
+  language?: string;
+  religion?: string;
+  culturalBackground?: string;
+  interests?: string[];
+  [key: string]: any;
+}
+
+export interface UserSettings {
+  ai?: {
+    provider?: 'gemini' | 'openai' | 'claude';
+    apiKey?: string;
+  };
+  [key: string]: any;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;
   displayName?: string;
   photoURL?: string;
+  bio?: string;
+  status?: 'active' | 'suspended';
+  karma?: number;
   culturalContext: CulturalContext;
+  registration?: UserRegistration;
   soulID?: SoulID;
   karmaMeter: {
     points: number;
     level: number;
     glowColor: string;
+    activities?: any[];
   };
   stats?: UserStats;
   preferences?: UserPreferences;
-  createdAt: Date;
-  updatedAt: Date;
+  settings?: UserSettings;
+  createdAt: Date | string;
+  updatedAt: Date | string;
   role?: 'user' | 'admin' | 'moderator' | 'creator';
   isCreator?: boolean;
   isAdmin?: boolean; // Deprecated in favor of role, kept for backward compatibility

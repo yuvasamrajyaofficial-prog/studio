@@ -1,63 +1,40 @@
-"use server";
-
-import { db } from "@/lib/firebase/config";
-import { 
-  collection, 
-  addDoc, 
-  getDocs, 
-  query, 
-  where, 
-  orderBy, 
-  limit, 
-  doc,
-  updateDoc,
-  deleteDoc,
-  increment,
-  setDoc,
-  getDoc,
-  serverTimestamp,
-  Timestamp
-} from "firebase/firestore";
+import { cfFetch } from "@/lib/cloudflare/client";
 import { Post, Comment } from "@/types/community";
-import { revalidatePath } from "next/cache";
 
 // --- Posts ---
 
-export async function createPost(userId: string, userData: { name: string, photo?: string }, content: string, tags: string[]) {
+export async function createPost(
+  _userId: string,
+  userData: { name: string; photo?: string },
+  content: string,
+  tags: string[]
+) {
   try {
-    const postsRef = collection(db, "posts");
-    const newPost: Partial<Post> = {
-      authorId: userId,
-      authorName: userData.name,
-      authorPhoto: userData.photo,
-      content,
-      tags,
-      likesCount: 0,
-      commentsCount: 0,
-      createdAt: serverTimestamp() as Timestamp,
-      updatedAt: serverTimestamp() as Timestamp,
-    };
-    
-    await addDoc(postsRef, newPost);
-    revalidatePath("/community");
-    return { success: true };
+    const res = await cfFetch<{ success: boolean; id: string }>("/api/posts", {
+      method: "POST",
+      body: {
+        authorName: userData.name,
+        authorPhoto: userData.photo,
+        content,
+        tags,
+      },
+      requireAuth: true,
+    });
+    return { success: true, id: res.id };
   } catch (error) {
     console.error("Error creating post:", error);
     throw new Error("Failed to create post");
   }
 }
 
-export async function getPosts(max: number = 20, tag?: string) {
+export async function getPosts(max: number = 20, tag?: string): Promise<Post[]> {
   try {
-    const postsRef = collection(db, "posts");
-    let q = query(postsRef, orderBy("createdAt", "desc"), limit(max));
-    
+    const params = new URLSearchParams({ limit: String(max) });
     if (tag && tag !== "All") {
-      q = query(postsRef, where("tags", "array-contains", tag), orderBy("createdAt", "desc"), limit(max));
+      params.set("tag", tag);
     }
-    
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Post));
+    const res = await cfFetch<{ posts: Post[] }>(`/api/posts?${params.toString()}`);
+    return res.posts || [];
   } catch (error) {
     console.error("Error fetching posts:", error);
     return [];
@@ -66,46 +43,27 @@ export async function getPosts(max: number = 20, tag?: string) {
 
 // --- Likes (Full Toggle Logic) ---
 
-export async function likePost(postId: string, userId: string) {
+export async function likePost(postId: string, _userId: string) {
   try {
-    const likeRef = doc(db, "users", userId, "likes", postId);
-    const likeSnap = await getDoc(likeRef);
-    
-    if (likeSnap.exists()) {
-      // Unlike post
-      await deleteDoc(likeRef);
-      await updateDoc(doc(db, "posts", postId), {
-        likesCount: increment(-1)
-      });
-      revalidatePath("/community");
-      return { success: true, liked: false }; 
-    }
-    
-    // Like post
-    await setDoc(likeRef, {
-      postId,
-      userId,
-      createdAt: serverTimestamp()
-    });
-    
-    await updateDoc(doc(db, "posts", postId), {
-      likesCount: increment(1)
-    });
-    
-    revalidatePath("/community");
-    return { success: true, liked: true };
+    const res = await cfFetch<{ success: boolean; liked: boolean }>(
+      `/api/posts/${encodeURIComponent(postId)}/like`,
+      { method: "POST", requireAuth: true }
+    );
+    return { success: true, liked: res.liked };
   } catch (error) {
     console.error("Error toggling like on post:", error);
     throw new Error("Failed to toggle like on post");
   }
 }
 
-export async function hasUserLiked(postId: string, userId: string) {
+export async function hasUserLiked(postId: string, userId: string): Promise<boolean> {
   if (!userId) return false;
   try {
-    const likeRef = doc(db, "users", userId, "likes", postId);
-    const likeSnap = await getDoc(likeRef);
-    return likeSnap.exists();
+    const res = await cfFetch<{ liked: boolean }>(
+      `/api/posts/${encodeURIComponent(postId)}/like`,
+      { requireAuth: true }
+    );
+    return Boolean(res.liked);
   } catch (error) {
     console.error("Error checking like status:", error);
     return false;
@@ -115,24 +73,24 @@ export async function hasUserLiked(postId: string, userId: string) {
 // --- Moderation Reporting ---
 
 export async function reportPost(
-  postId: string, 
-  userId: string, 
-  reason: string, 
-  content: string, 
+  postId: string,
+  _userId: string,
+  reason: string,
+  content: string,
   authorName: string
 ) {
   try {
-    const reportsRef = collection(db, "reports");
-    await addDoc(reportsRef, {
-      targetType: "post",
-      targetId: postId,
-      postId,
-      content: content.substring(0, 150),
-      authorName,
-      reportedBy: userId,
-      reason,
-      status: "pending",
-      createdAt: serverTimestamp(),
+    await cfFetch("/api/reports", {
+      method: "POST",
+      body: {
+        targetType: "post",
+        targetId: postId,
+        postId,
+        content: content.substring(0, 150),
+        authorName,
+        reason,
+      },
+      requireAuth: true,
     });
     return { success: true };
   } catch (error) {
@@ -143,27 +101,24 @@ export async function reportPost(
 
 // --- Comments ---
 
-export async function createComment(postId: string, userId: string, userData: { name: string, photo?: string }, content: string) {
+export async function createComment(
+  postId: string,
+  _userId: string,
+  userData: { name: string; photo?: string },
+  content: string
+) {
   try {
-    const commentsRef = collection(db, "posts", postId, "comments");
-    const newComment: Partial<Comment> = {
-      postId,
-      authorId: userId,
-      authorName: userData.name,
-      authorPhoto: userData.photo,
-      content,
-      createdAt: serverTimestamp() as Timestamp,
-      updatedAt: serverTimestamp() as Timestamp,
-    };
-    
-    await addDoc(commentsRef, newComment);
-    
-    // Increment comment count
-    await updateDoc(doc(db, "posts", postId), {
-      commentsCount: increment(1)
+    await cfFetch("/api/comments", {
+      method: "POST",
+      body: {
+        contentId: postId,
+        contentType: "post",
+        authorName: userData.name,
+        authorPhoto: userData.photo,
+        content,
+      },
+      requireAuth: true,
     });
-    
-    revalidatePath("/community");
     return { success: true };
   } catch (error) {
     console.error("Error creating comment:", error);
@@ -171,12 +126,12 @@ export async function createComment(postId: string, userId: string, userData: { 
   }
 }
 
-export async function getComments(postId: string) {
+export async function getComments(postId: string): Promise<Comment[]> {
   try {
-    const commentsRef = collection(db, "posts", postId, "comments");
-    const q = query(commentsRef, orderBy("createdAt", "asc"));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Comment));
+    const res = await cfFetch<{ comments: Comment[] }>(
+      `/api/comments?contentId=${encodeURIComponent(postId)}&contentType=post`
+    );
+    return res.comments || [];
   } catch (error) {
     console.error("Error fetching comments:", error);
     return [];

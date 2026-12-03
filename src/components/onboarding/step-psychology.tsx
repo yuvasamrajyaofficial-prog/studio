@@ -62,17 +62,36 @@ export default function StepPsychology({ onComplete }: StepPsychologyProps) {
         if (val in doshaCounts) doshaCounts[val as keyof typeof doshaCounts]++;
       });
 
+      const gunaBalance = {
+        sattva: (gunaCounts.sattva / 2) * 100 || 50,
+        rajas: (gunaCounts.rajas / 2) * 100 || 30,
+        tamas: (gunaCounts.tamas / 2) * 100 || 20,
+      };
+      const doshaBalance = {
+        vata: doshaCounts.vata * 100 || 33,
+        pitta: doshaCounts.pitta * 100 || 33,
+        kapha: doshaCounts.kapha * 100 || 34,
+      };
+
+      const dominantGuna: 'Sattva' | 'Rajas' | 'Tamas' =
+        gunaBalance.rajas > gunaBalance.sattva && gunaBalance.rajas >= gunaBalance.tamas
+          ? 'Rajas'
+          : gunaBalance.tamas > gunaBalance.sattva && gunaBalance.tamas > gunaBalance.rajas
+            ? 'Tamas'
+            : 'Sattva';
+
+      const dominantDosha: 'Vata' | 'Pitta' | 'Kapha' =
+        doshaBalance.pitta > doshaBalance.vata && doshaBalance.pitta >= doshaBalance.kapha
+          ? 'Pitta'
+          : doshaBalance.kapha > doshaBalance.vata && doshaBalance.kapha > doshaBalance.pitta
+            ? 'Kapha'
+            : 'Vata';
+
       setPsychologyData({
-        gunaBalance: {
-          sattva: (gunaCounts.sattva / 2) * 100 || 50,
-          rajas: (gunaCounts.rajas / 2) * 100 || 30,
-          tamas: (gunaCounts.tamas / 2) * 100 || 20,
-        },
-        dosha: {
-          vata: doshaCounts.vata * 100 || 33,
-          pitta: doshaCounts.pitta * 100 || 33,
-          kapha: doshaCounts.kapha * 100 || 34,
-        },
+        dominantGuna,
+        gunaBalance,
+        dosha: dominantDosha,
+        doshaBalance,
         personalityTraits: ['Intuitive', 'Balanced', 'Seeker'],
       });
       onComplete();

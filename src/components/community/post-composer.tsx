@@ -9,7 +9,11 @@ import { useAuth } from "@/contexts/auth-context";
 import { toast } from "sonner";
 import { Loader2, Tag, Send } from "lucide-react";
 
-export function PostComposer() {
+interface PostComposerProps {
+  onPostCreated?: () => void;
+}
+
+export function PostComposer({ onPostCreated }: PostComposerProps) {
   const { user, userProfile } = useAuth();
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,6 +43,7 @@ export function PostComposer() {
       
       setContent("");
       toast.success("Post created!");
+      onPostCreated?.();
     } catch (error) {
       console.error(error);
       toast.error("Failed to create post");

@@ -35,12 +35,13 @@ import { BackButton } from '@/components/ui/back-button';
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, signOut } = useAuth();
+  const { user, loading: authLoading, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (authLoading) return;
     const loadProfile = async () => {
       if (!user) {
         router.push('/login');
@@ -59,8 +60,8 @@ export default function ProfilePage() {
           await createUserProfile(user.uid, {
             uid: user.uid,
             email: user.email!,
-            displayName: user.displayName || null,
-            photoURL: user.photoURL || null,
+            displayName: user.displayName || undefined,
+            photoURL: user.photoURL || undefined,
             karmaMeter: {
               points: 0,
               level: 1,
@@ -101,7 +102,7 @@ export default function ProfilePage() {
     };
 
     loadProfile();
-  }, [user, router]);
+  }, [user, authLoading, router]);
 
   const handleSignOut = async () => {
     await signOut();
@@ -303,7 +304,7 @@ export default function ProfilePage() {
                   <div className="md:col-span-2">
                     <label className="text-muted-foreground text-sm">Interests</label>
                     <div className="flex gap-2 flex-wrap mt-1">
-                      {profile.registration.interests.map((interest) => (
+                      {(profile.registration.interests || []).map((interest) => (
                         <Badge key={interest} variant="secondary">
                           {interest}
                         </Badge>

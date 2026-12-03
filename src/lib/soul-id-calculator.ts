@@ -1,6 +1,9 @@
 import { SoulID, AstrologyData, PsychologyData } from "@/types/user";
 
-export function calculateSoulID(data: Partial<AstrologyData>): SoulID {
+export function calculateSoulID(
+  data: Partial<AstrologyData>,
+  psychologyOverride?: Partial<PsychologyData>
+): SoulID {
   const rashiList = [
     "Mesha (Aries)", "Vrishabha (Taurus)", "Mithuna (Gemini)", "Karka (Cancer)",
     "Simha (Leo)", "Kanya (Virgo)", "Tula (Libra)", "Vrishchika (Scorpio)",
@@ -43,19 +46,24 @@ export function calculateSoulID(data: Partial<AstrologyData>): SoulID {
   const tamasVal = 100 - (sattvaVal + rajasVal);
 
   const psychology: PsychologyData = {
-    dominantGuna,
-    gunaBalance: {
+    dominantGuna: psychologyOverride?.dominantGuna || dominantGuna,
+    gunaBalance: psychologyOverride?.gunaBalance || {
       sattva: sattvaVal,
       rajas: rajasVal,
       tamas: Math.max(5, tamasVal),
     },
-    dosha,
-    doshaBalance: {
+    dosha: psychologyOverride?.dosha || dosha,
+    doshaBalance: psychologyOverride?.doshaBalance || {
       vata: 35,
       pitta: 35,
       kapha: 30,
     },
-    personalityTraits: ["Seeker", "Resilient", "Intuitive", "Compassionate"],
+    personalityTraits: psychologyOverride?.personalityTraits || [
+      "Seeker",
+      "Resilient",
+      "Intuitive",
+      "Compassionate",
+    ],
   };
 
   return {

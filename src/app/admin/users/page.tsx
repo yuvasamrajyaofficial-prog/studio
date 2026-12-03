@@ -144,7 +144,7 @@ export default function UserManagement() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono">
-                    {user.karma || 0}
+                    {user.karma ?? user.karmaMeter?.points ?? 0}
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className={
@@ -229,15 +229,15 @@ export default function UserManagement() {
                 <div className="mt-2 space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Rashi:</span>
-                    <span>{selectedUser?.soulId?.rashi || 'Not Calculated'}</span>
+                    <span>{selectedUser?.soulID?.astrology?.rashi || 'Not Calculated'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Nakshatra:</span>
-                    <span>{selectedUser?.soulId?.nakshatra || 'Not Calculated'}</span>
+                    <span>{selectedUser?.soulID?.astrology?.nakshatra || 'Not Calculated'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Dominant Guna:</span>
-                    <span>{selectedUser?.soulId?.guna || 'Sattva'}</span>
+                    <span>{selectedUser?.soulID?.psychology?.dominantGuna || 'Sattva'}</span>
                   </div>
                 </div>
               </div>
@@ -248,7 +248,7 @@ export default function UserManagement() {
                 <h4 className="font-bold text-lg border-b border-border/50 pb-2">Activity Stats</h4>
                 <div className="mt-2 grid grid-cols-2 gap-4">
                   <div className="p-3 rounded-lg bg-muted/20 text-center">
-                    <div className="text-2xl font-bold">{selectedUser?.karma || 0}</div>
+                    <div className="text-2xl font-bold">{selectedUser?.karma ?? selectedUser?.karmaMeter?.points ?? 0}</div>
                     <div className="text-[10px] text-muted-foreground uppercase">Karma Points</div>
                   </div>
                   <div className="p-3 rounded-lg bg-muted/20 text-center">

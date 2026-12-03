@@ -14,7 +14,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 
 export default function DashboardPage() {
-  const { user, userProfile } = useAuth();
+  const { user, userProfile, loading: authLoading } = useAuth();
   const router = useRouter();
   const [stats, setStats] = useState({
     versesRead: 0,
@@ -25,27 +25,32 @@ export default function DashboardPage() {
   });
 
   useEffect(() => {
-    if (userProfile?.stats || userProfile?.karma) {
+    if (!authLoading && !user) {
+      router.push("/login");
+    }
+  }, [authLoading, user, router]);
+
+  useEffect(() => {
+    if (userProfile?.stats || userProfile?.karma !== undefined || userProfile?.karmaMeter) {
       setStats({
-        versesRead: userProfile.stats?.versesRead || 12,
-        timeSpent: userProfile.stats?.timeSpent || 45,
-        currentStreak: userProfile.stats?.currentStreak || 3,
-        totalSessions: userProfile.stats?.totalSessions || 7,
-        karmaPoints: userProfile.karma || 150,
+        versesRead: userProfile.stats?.versesRead || 0,
+        timeSpent: userProfile.stats?.totalReadingTime || userProfile.stats?.timeSpent || 0,
+        currentStreak: userProfile.stats?.currentStreak || 0,
+        totalSessions: userProfile.stats?.totalSessions || 0,
+        karmaPoints: userProfile.karma ?? userProfile.karmaMeter?.points ?? 0,
       });
     } else {
       setStats({
-        versesRead: 12,
-        timeSpent: 45,
-        currentStreak: 3,
-        totalSessions: 7,
-        karmaPoints: 150,
+        versesRead: 0,
+        timeSpent: 0,
+        currentStreak: 0,
+        totalSessions: 0,
+        karmaPoints: 0,
       });
     }
   }, [user, userProfile]);
 
-  if (!user) {
-    router.push("/login");
+  if (authLoading || !user) {
     return null;
   }
 

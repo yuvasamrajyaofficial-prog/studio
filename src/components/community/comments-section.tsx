@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { db } from "@/lib/firebase/config";
-import { collection, addDoc, query, where, orderBy, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { cfFetch } from "@/lib/cloudflare/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,13 +10,13 @@ import { formatDistanceToNow } from "date-fns";
 import { Send, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
-interface Comment {
+interface CommentItem {
   id: string;
-  text: string;
-  userId: string;
-  userName: string;
-  userImage?: string;
-  createdAt: any;
+  content: string;
+  authorId: string;
+  authorName: string;
+  authorPhoto?: string;
+  createdAt: string;
 }
 
 interface CommentsSectionProps {
@@ -27,30 +26,25 @@ interface CommentsSectionProps {
 
 export function CommentsSection({ contentId, contentType }: CommentsSectionProps) {
   const { user } = useAuth();
-  const [comments, setComments] = useState<Comment[]>([]);
+  const [comments, setComments] = useState<CommentItem[]>([]);
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  const loadComments = useCallback(async () => {
     if (!contentId) return;
-
-    const q = query(
-      collection(db, "comments"),
-      where("contentId", "==", contentId),
-      where("contentType", "==", contentType),
-      orderBy("createdAt", "desc")
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const commentsData = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Comment[];
-      setComments(commentsData);
-    });
-
-    return () => unsubscribe();
+    try {
+      const res = await cfFetch<{ comments: CommentItem[] }>(
+        `/api/comments?contentId=${encodeURIComponent(contentId)}&contentType=${encodeURIComponent(contentType)}`
+      );
+      setComments(res.comments || []);
+    } catch (error) {
+      console.error("Error loading comments:", error);
+    }
   }, [contentId, contentType]);
+
+  useEffect(() => {
+    loadComments();
+  }, [loadComments]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,17 +52,20 @@ export function CommentsSection({ contentId, contentType }: CommentsSectionProps
 
     setLoading(true);
     try {
-      await addDoc(collection(db, "comments"), {
-        text: newComment.trim(),
-        userId: user.uid,
-        userName: user.displayName || "Anonymous",
-        userImage: user.photoURL,
-        contentId,
-        contentType,
-        createdAt: serverTimestamp(),
+      await cfFetch("/api/comments", {
+        method: "POST",
+        body: {
+          contentId,
+          contentType,
+          authorName: user.displayName || "Anonymous",
+          authorPhoto: user.photoURL || undefined,
+          content: newComment.trim(),
+        },
+        requireAuth: true,
       });
       setNewComment("");
       toast.success("Comment posted!");
+      await loadComments();
     } catch (error) {
       console.error("Error posting comment:", error);
       toast.error("Failed to post comment");
@@ -118,17 +115,19 @@ export function CommentsSection({ contentId, contentType }: CommentsSectionProps
         {comments.map((comment) => (
           <div key={comment.id} className="flex gap-4 p-4 rounded-lg bg-card/30 border border-border/30">
             <Avatar className="w-8 h-8">
-              <AvatarImage src={comment.userImage} />
-              <AvatarFallback>{comment.userName[0]}</AvatarFallback>
+              <AvatarImage src={comment.authorPhoto} />
+              <AvatarFallback>{(comment.authorName || "S")[0]}</AvatarFallback>
             </Avatar>
             <div className="flex-1">
               <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold text-sm">{comment.userName}</span>
+                <span className="font-semibold text-sm">{comment.authorName}</span>
                 <span className="text-xs text-muted-foreground">
-                  {comment.createdAt?.toDate ? formatDistanceToNow(comment.createdAt.toDate(), { addSuffix: true }) : "Just now"}
+                  {comment.createdAt
+                    ? formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })
+                    : "Just now"}
                 </span>
               </div>
-              <p className="text-sm text-foreground/90 leading-relaxed">{comment.text}</p>
+              <p className="text-sm text-foreground/90 leading-relaxed">{comment.content}</p>
             </div>
           </div>
         ))}

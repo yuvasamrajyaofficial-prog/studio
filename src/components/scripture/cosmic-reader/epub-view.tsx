@@ -128,7 +128,7 @@ export function EpubView({ url, title, initialLocation, onLocationChange }: Epub
         <ReactReader
           url={url}
           title={title}
-          location={location}
+          location={location ?? null}
           locationChanged={locationChanged}
           getRendition={(rendition) => {
             renditionRef.current = rendition;
@@ -153,7 +153,7 @@ export function EpubView({ url, title, initialLocation, onLocationChange }: Epub
             rendition.themes.select('cosmic');
           }}
           tocChanged={(toc) => setToc(toc)}
-          styles={cosmicReaderStyles}
+          readerStyles={cosmicReaderStyles}
         />
       </div>
     </div>

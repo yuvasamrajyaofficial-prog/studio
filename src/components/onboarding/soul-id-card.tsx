@@ -8,11 +8,40 @@ import { calculateSoulID, getKarmicGlowColor } from '@/lib/soul-id-calculator';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Sparkles, ShieldCheck, Zap, Moon, Sun } from 'lucide-react';
+import { useAuth } from '@/contexts/auth-context';
+import { updateUserProfile } from '@/lib/firebase/firestore';
+import { awardKarmaPoints, KARMA_REWARDS } from '@/lib/karma';
+import { generateShortSoulID } from '@/lib/soul-id-generator';
 
 export default function SoulIDCard() {
   const router = useRouter();
-  const { astrologyData, psychologyData, setSoulID, soulID } = useOnboardingStore();
+  const { user } = useAuth();
+  const { astrologyData, psychologyData, setSoulID, soulID, getCulturalContext } = useOnboardingStore();
   const [isRevealing, setIsRevealing] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleEnterCosmos = async () => {
+    if (user && soulID) {
+      setIsSaving(true);
+      try {
+        const shortId =
+          soulID.shortId ||
+          (user.email ? await generateShortSoulID(user.email, user.uid) : undefined);
+        const finalSoulID = shortId ? { ...soulID, shortId } : soulID;
+        const culturalContext = getCulturalContext();
+        await updateUserProfile(user.uid, {
+          soulID: finalSoulID,
+          ...(culturalContext ? { culturalContext } : {}),
+        });
+        await awardKarmaPoints(user.uid, KARMA_REWARDS.SOUL_ID_GENERATED, 'Generated Soul ID');
+      } catch (err) {
+        console.error('Failed to persist Soul ID:', err);
+      } finally {
+        setIsSaving(false);
+      }
+    }
+    router.push('/dashboard');
+  };
 
   useEffect(() => {
     if (astrologyData && psychologyData && !soulID) {
@@ -135,10 +164,11 @@ export default function SoulIDCard() {
           Your Soul ID is now encrypted and stored in the cosmic ledger.
         </p>
         <Button 
-          onClick={() => router.push('/dashboard')}
+          onClick={handleEnterCosmos}
+          disabled={isSaving}
           className="bg-white text-black hover:bg-gray-200 px-12 h-12 rounded-full font-bold"
         >
-          Enter the Cosmos
+          {isSaving ? 'Saving Soul ID...' : 'Enter the Cosmos'}
         </Button>
       </motion.div>
     </div>

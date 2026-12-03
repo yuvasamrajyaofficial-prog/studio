@@ -65,8 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await createUserProfile(user.uid, {
       uid: user.uid,
       email: user.email!,
-      displayName: displayName || undefined,
-      photoURL: undefined,
+      ...(displayName ? { displayName } : {}),
       karmaMeter: {
         points: 0,
         level: 1,
@@ -112,8 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await createUserProfile(user.uid, {
           uid: user.uid,
           email: user.email!,
-          displayName: user.displayName || undefined,
-          photoURL: user.photoURL || undefined,
+          ...(user.displayName ? { displayName: user.displayName } : {}),
+          ...(user.photoURL ? { photoURL: user.photoURL } : {}),
           culturalContext: {
             country: 'IN',
             languages: ['en'],

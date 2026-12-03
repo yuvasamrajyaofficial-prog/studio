@@ -1,46 +1,36 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  updateDoc, 
-  query,
-  orderBy,
-  serverTimestamp 
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 import { UserProfile } from '@/types/user';
 
-export async function getAllUsers() {
+export async function getAllUsers(): Promise<UserProfile[]> {
   try {
-    const q = query(collection(db, 'users'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => {
-      const data = doc.data();
-      return {
-        uid: doc.id,
-        ...data,
-        createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString().split('T')[0] : 'Recent'
-      } as UserProfile;
+    const res = await cfFetch<{ users: UserProfile[] }>('/api/admin/users', {
+      requireAuth: true,
     });
+    return (res.users || []).map((u) => ({
+      ...u,
+      createdAt:
+        typeof u.createdAt === 'string'
+          ? u.createdAt.split(' ')[0].split('T')[0]
+          : 'Recent',
+    }));
   } catch (error) {
-    console.error('Failed to fetch users:', error);
+    console.error('Failed to fetch users from Cloudflare:', error);
     return [];
   }
 }
 
 export async function updateUserRole(uid: string, role: 'user' | 'moderator' | 'admin') {
-  const docRef = doc(db, 'users', uid);
-  await updateDoc(docRef, {
-    role,
-    updatedAt: serverTimestamp(),
+  await cfFetch(`/api/admin/users/${encodeURIComponent(uid)}`, {
+    method: 'PATCH',
+    body: { role },
+    requireAuth: true,
   });
 }
 
 export async function updateUserStatus(uid: string, status: 'active' | 'suspended') {
-  const docRef = doc(db, 'users', uid);
-  await updateDoc(docRef, {
-    status,
-    updatedAt: serverTimestamp(),
+  await cfFetch(`/api/admin/users/${encodeURIComponent(uid)}`, {
+    method: 'PATCH',
+    body: { status },
+    requireAuth: true,
   });
 }

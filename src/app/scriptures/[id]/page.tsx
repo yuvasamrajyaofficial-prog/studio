@@ -7,62 +7,34 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { BookOpen, Clock, Star, FileText } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-import { db } from "@/lib/firebase/config";
-import { doc, getDoc, collection, query, where, getDocs, orderBy } from "firebase/firestore";
-import { scriptureConverter, chapterConverter } from "@/lib/firebase/converters";
-import type { Scripture, Chapter } from "@/types/schema";
+import { cfFetch } from "@/lib/cloudflare/client";
 
 export default async function ScriptureDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  
-  // Fetch from Firestore
-  const scriptureDocRef = doc(db, "scriptures", id).withConverter(scriptureConverter);
-  const scriptureSnap = await getDoc(scriptureDocRef);
-  
-  if (!scriptureSnap.exists()) {
+
+  let scriptureData: any = null;
+  let chapters: any[] = [];
+  let mediaItems: any[] = [];
+  let blogs: any[] = [];
+
+  try {
+    const [scripRes, chapRes, mediaRes, blogsRes] = await Promise.all([
+      cfFetch<{ scripture: any }>(`/api/scriptures/${encodeURIComponent(id)}`),
+      cfFetch<{ chapters: any[] }>(`/api/scriptures/${encodeURIComponent(id)}/chapters`).catch(() => ({ chapters: [] })),
+      cfFetch<{ items: any[] }>(`/api/media?scriptureId=${encodeURIComponent(id)}`).catch(() => ({ items: [] })),
+      cfFetch<{ blogs: any[] }>(`/api/blogs?scriptureId=${encodeURIComponent(id)}`).catch(() => ({ blogs: [] })),
+    ]);
+    scriptureData = scripRes.scripture;
+    chapters = chapRes.chapters || [];
+    mediaItems = mediaRes.items || [];
+    blogs = blogsRes.blogs || [];
+  } catch {
     return notFound();
   }
 
-  const scriptureData = scriptureSnap.data() as any;
-
-  // Fetch chapters
-  const chaptersQuery = query(
-    collection(db, "chapters"),
-    where("scriptureId", "==", id),
-    orderBy("number")
-  ).withConverter(chapterConverter);
-  
-  const chaptersSnap = await getDocs(chaptersQuery);
-  const chapters = chaptersSnap.docs.map(d => Object.assign({ id: d.id }, d.data()));
-
-  // Fetch media items (PDFs, images)
-  const mediaQuery = query(
-    collection(db, "media"),
-    where("scriptureId", "==", id)
-  );
-  const mediaSnap = await getDocs(mediaQuery);
-  const mediaItems = mediaSnap.docs
-    .map(d => ({ id: d.id, ...d.data() } as any))
-    .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
-
-  // Fetch published blogs related to this scripture
-  const blogsQuery = query(
-    collection(db, "blogs"),
-    where("scriptureId", "==", id),
-    where("published", "==", true)
-  );
-  const blogsSnap = await getDocs(blogsQuery);
-  const blogs = blogsSnap.docs
-    .map(d => ({ id: d.id, ...d.data() } as any))
-    .sort((a, b) => {
-      const orderA = a.orderIndex !== undefined ? a.orderIndex : 999999;
-      const orderB = b.orderIndex !== undefined ? b.orderIndex : 999999;
-      if (orderA !== orderB) return orderA - orderB;
-      // Secondary sort: createdAt desc
-      const dateA = a.createdAt?.seconds || 0;
-      const dateB = b.createdAt?.seconds || 0;
-      return dateB - dateA;
-    });
+  if (!scriptureData) {
+    return notFound();
+  }
 
   const scripture = {
     ...scriptureData,

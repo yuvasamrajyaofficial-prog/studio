@@ -10,32 +10,43 @@ import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 
+interface SidebarChatItem {
+  id: string;
+  title: string;
+  preview?: string;
+  updatedAt?: Date | string;
+}
+
 interface ChatSidebarProps {
   isOpen: boolean;
   onToggle: () => void;
+  chats?: SidebarChatItem[];
   activeChat: string | null;
-  onChatSelect: (id: string) => void;
+  onSelectChat?: (id: string) => void;
+  onChatSelect?: (id: string) => void;
   onNewChat: () => void;
+  onDeleteChat?: (id: string) => void;
 }
 
-const MOCK_CHATS = [
-  { id: '1', title: 'Understanding Dharma', date: '2 hours ago' },
-  { id: '2', title: 'Meditation Techniques', date: 'Yesterday' },
-  { id: '3', title: 'Bhagavad Gita Chapter 2', date: '3 days ago' },
-  { id: '4', title: 'Ayurvedic Daily Routine', date: '1 week ago' },
-];
-
-export function ChatSidebar({ 
-  isOpen, 
-  onToggle, 
-  activeChat, 
+export function ChatSidebar({
+  isOpen,
+  onToggle,
+  chats = [],
+  activeChat,
+  onSelectChat,
   onChatSelect,
-  onNewChat 
+  onNewChat,
+  onDeleteChat,
 }: ChatSidebarProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
 
-  const filteredChats = MOCK_CHATS.filter(chat => 
-    chat.title.toLowerCase().includes(searchQuery.toLowerCase())
+  const handleSelect = (id: string) => {
+    if (onSelectChat) onSelectChat(id);
+    else if (onChatSelect) onChatSelect(id);
+  };
+
+  const filteredChats = chats.filter((chat) =>
+    (chat.title || 'New Conversation').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -99,30 +110,56 @@ export function ChatSidebar({
         {/* Chat List */}
         <ScrollArea className="flex-1 p-2">
           <div className="space-y-1">
-            {filteredChats.map((chat) => (
-              <button
-                key={chat.id}
-                onClick={() => onChatSelect(chat.id)}
-                className={`
-                  w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left
-                  ${
-                    activeChat === chat.id
-                      ? 'bg-primary/10 border border-primary/30'
-                      : 'hover:bg-muted/20'
-                  }
-                `}
-              >
-                <MessageSquare className="w-4 h-4 text-primary mt-1 flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-foreground text-sm font-medium truncate">
-                    {chat.title}
-                  </h3>
-                  <p className="text-muted-foreground text-xs truncate mt-1">
-                    {chat.date}
-                  </p>
+            {filteredChats.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-6">
+                No conversations yet. Start a new one!
+              </p>
+            ) : (
+              filteredChats.map((chat) => (
+                <div
+                  key={chat.id}
+                  className={`
+                    group w-full flex items-start gap-2 p-3 rounded-xl transition-all
+                    ${
+                      activeChat === chat.id
+                        ? 'bg-primary/10 border border-primary/30'
+                        : 'hover:bg-muted/20'
+                    }
+                  `}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(chat.id)}
+                    className="flex-1 flex items-start gap-3 text-left min-w-0"
+                  >
+                    <MessageSquare className="w-4 h-4 text-primary mt-1 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-foreground text-sm font-medium truncate">
+                        {chat.title || 'New Conversation'}
+                      </h3>
+                      <p className="text-muted-foreground text-xs truncate mt-1">
+                        {chat.updatedAt instanceof Date
+                          ? chat.updatedAt.toLocaleDateString()
+                          : chat.preview || 'Just now'}
+                      </p>
+                    </div>
+                  </button>
+                  {onDeleteChat && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteChat(chat.id);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive p-1 transition-opacity"
+                      title="Delete conversation"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
-              </button>
-            ))}
+              ))
+            )}
           </div>
         </ScrollArea>
 

@@ -1,16 +1,4 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  deleteDoc,
-  query,
-  orderBy,
-  serverTimestamp 
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 
 export interface BlogPost {
   id: string;
@@ -29,43 +17,40 @@ export interface BlogPost {
   updatedAt: any;
 }
 
-export async function getAllBlogs() {
-  const q = query(collection(db, 'blogs'), orderBy('createdAt', 'desc'));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as BlogPost));
+export async function getAllBlogs(): Promise<BlogPost[]> {
+  const res = await cfFetch<{ blogs: BlogPost[] }>('/api/blogs?all=1');
+  return res.blogs || [];
 }
 
-export async function getBlogById(id: string) {
-  const docRef = doc(db, 'blogs', id);
-  const snapshot = await getDoc(docRef);
-  if (snapshot.exists()) {
-    return { id: snapshot.id, ...snapshot.data() } as BlogPost;
+export async function getBlogById(id: string): Promise<BlogPost | null> {
+  try {
+    const res = await cfFetch<{ blog: BlogPost }>(`/api/blogs/${encodeURIComponent(id)}`);
+    return res.blog || null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
-export async function createBlog(data: Partial<BlogPost>) {
-  // Use slug as ID if available, else auto-gen
-  const id = data.slug || doc(collection(db, 'blogs')).id;
-  const docRef = doc(db, 'blogs', id);
-  
-  await setDoc(docRef, {
-    ...data,
-    id,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+export async function createBlog(data: Partial<BlogPost>): Promise<string> {
+  const res = await cfFetch<{ id: string }>('/api/blogs', {
+    method: 'POST',
+    body: data,
+    requireAuth: true,
   });
-  return id;
+  return res.id;
 }
 
 export async function updateBlog(id: string, data: Partial<BlogPost>) {
-  const docRef = doc(db, 'blogs', id);
-  await updateDoc(docRef, {
-    ...data,
-    updatedAt: serverTimestamp(),
+  await cfFetch(`/api/blogs/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: data,
+    requireAuth: true,
   });
 }
 
 export async function deleteBlog(id: string) {
-  await deleteDoc(doc(db, 'blogs', id));
+  await cfFetch(`/api/blogs/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
 }

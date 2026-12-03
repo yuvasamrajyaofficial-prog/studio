@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Heart, MessageSquare, Share2, MoreHorizontal, User } from "lucide-react";
 import { Button } from "@/components/ui/button";

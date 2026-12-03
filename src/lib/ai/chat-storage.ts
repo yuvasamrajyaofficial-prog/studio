@@ -1,18 +1,4 @@
-import { db } from '../firebase/config';
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  updateDoc,
-  deleteDoc,
-  query,
-  orderBy,
-  limit,
-  serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 
 export interface Message {
   id: string;
@@ -21,6 +7,7 @@ export interface Message {
   timestamp: Date;
   tokens?: number;
   model?: string;
+  feedback?: 'up' | 'down';
 }
 
 export interface Chat {
@@ -34,115 +21,78 @@ export interface Chat {
   messages: Message[];
 }
 
-/**
- * Create a new chat
- */
-export async function createChat(userId: string, provider: string): Promise<Chat> {
-  const chatId = `chat_${Date.now()}`;
-  const chatRef = doc(db, `users/${userId}/chatHistory/${chatId}`);
-  
-  const newChat: Omit<Chat, 'messages'> & { messages: never[] } = {
-    id: chatId,
-    title: 'New Conversation',
-    preview: 'Start a new spiritual conversation',
-    provider: provider as any,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    messageCount: 0,
-    messages: [],
+function normalizeChat(raw: any): Chat {
+  const messages = (raw.messages || []).map((m: any) => ({
+    ...m,
+    timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
+  }));
+  return {
+    id: raw.id,
+    title: raw.title || 'New Conversation',
+    preview: raw.preview || '',
+    provider: (raw.provider || 'gemini') as Chat['provider'],
+    createdAt: raw.createdAt ? new Date(raw.createdAt) : new Date(),
+    updatedAt: raw.updatedAt ? new Date(raw.updatedAt) : new Date(),
+    messageCount: messages.length,
+    messages,
   };
-  
-  await setDoc(chatRef, {
-    ...newChat,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  
-  return { ...newChat, messages: [] };
 }
 
 /**
- * Load all user chats
+ * Create a new chat in Cloudflare D1
  */
-export async function loadUserChats(userId: string): Promise<Chat[]> {
-  const chatsRef = collection(db, `users/${userId}/chatHistory`);
-  const q = query(chatsRef, orderBy('updatedAt', 'desc'), limit(50));
-  
-  const snapshot = await getDocs(q);
-  
-  return snapshot.docs.map((doc) => {
-    const data = doc.data();
-    return {
-      id: doc.id,
-      title: data.title,
-      preview: data.preview,
-      provider: data.provider,
-      createdAt: data.createdAt?.toDate() || new Date(),
-      updatedAt: data.updatedAt?.toDate() || new Date(),
-      messageCount: data.messageCount || 0,
-      messages: (data.messages || []).map((m: any) => ({
-        ...m,
-        timestamp: m.timestamp?.toDate() || new Date(),
-      })),
-    };
+export async function createChat(_userId: string, provider: string): Promise<Chat> {
+  const res = await cfFetch<{ chat: any }>('/api/chats', {
+    method: 'POST',
+    body: { provider, title: 'New Conversation' },
+    requireAuth: true,
   });
+  return normalizeChat(res.chat);
 }
 
 /**
- * Get a specific chat
+ * Load all user chats from Cloudflare D1
  */
-export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
-  const chatRef = doc(db, `users/${userId}/chatHistory/${chatId}`);
-  const snapshot = await getDoc(chatRef);
-  
-  if (!snapshot.exists()) {
+export async function loadUserChats(_userId: string): Promise<Chat[]> {
+  try {
+    const res = await cfFetch<{ chats: any[] }>('/api/chats', { requireAuth: true });
+    return (res.chats || []).map(normalizeChat);
+  } catch (error) {
+    console.error('Failed to load chats from Cloudflare:', error);
+    return [];
+  }
+}
+
+/**
+ * Get a specific chat from Cloudflare D1
+ */
+export async function getChat(_userId: string, chatId: string): Promise<Chat | null> {
+  try {
+    const res = await cfFetch<{ chat: any }>(`/api/chats/${encodeURIComponent(chatId)}`, {
+      requireAuth: true,
+    });
+    return res.chat ? normalizeChat(res.chat) : null;
+  } catch {
     return null;
   }
-  
-  const data = snapshot.data();
-  return {
-    id: snapshot.id,
-    title: data.title,
-    preview: data.preview,
-    provider:data.provider,
-    createdAt: data.createdAt?.toDate() || new Date(),
-    updatedAt: data.updatedAt?.toDate() || new Date(),
-    messageCount: data.messageCount || 0,
-    messages: (data.messages || []).map((m: any) => ({
-      ...m,
-      timestamp: m.timestamp?.toDate() || new Date(),
-    })),
-  };
 }
 
 /**
- * Save a message to a chat
+ * Save a message to a chat in Cloudflare D1
  */
 export async function saveMessage(
-  userId: string,
+  _userId: string,
   chatId: string,
   message: Message
 ): Promise<void> {
-  const chatRef = doc(db, `users/${userId}/chatHistory/${chatId}`);
-  const chatSnap = await getDoc(chatRef);
-  
-  if (!chatSnap.exists()) {
-    throw new Error('Chat not found');
-  }
-  
-  const currentMessages = chatSnap.data().messages || [];
-  const updatedMessages = [
-    ...currentMessages,
-    {
-      ...message,
-      timestamp: Timestamp.fromDate(message.timestamp),
+  await cfFetch(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
+    method: 'POST',
+    body: {
+      id: message.id,
+      role: message.role,
+      content: message.content,
     },
-  ];
-  
- await updateDoc(chatRef, {
-    messages: updatedMessages,
-    messageCount: updatedMessages.length,
-    updatedAt: serverTimestamp(),
+    requireAuth: true,
   });
 }
 
@@ -150,53 +100,45 @@ export async function saveMessage(
  * Save user feedback (thumbs up/down) for a specific message
  */
 export async function saveMessageFeedback(
-  userId: string,
+  _userId: string,
   chatId: string,
   messageId: string,
   feedback: 'up' | 'down'
 ): Promise<void> {
-  const chatRef = doc(db, `users/${userId}/chatHistory/${chatId}`);
-  const chatSnap = await getDoc(chatRef);
-  
-  if (!chatSnap.exists()) {
-    throw new Error('Chat not found');
-  }
-  
-  const currentMessages = chatSnap.data().messages || [];
-  const updatedMessages = currentMessages.map((m: any) => 
-    m.id === messageId ? { ...m, feedback } : m
+  await cfFetch(
+    `/api/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/feedback`,
+    {
+      method: 'POST',
+      body: { feedback },
+      requireAuth: true,
+    }
   );
-  
-  await updateDoc(chatRef, {
-    messages: updatedMessages,
-    updatedAt: serverTimestamp(),
-  });
 }
 
 /**
  * Update chat title (auto-generate from first message)
  */
 export async function updateChatTitle(
-  userId: string,
+  _userId: string,
   chatId: string,
   title: string,
   preview: string
 ): Promise<void> {
-  const chatRef = doc(db, `users/${userId}/chatHistory/${chatId}`);
-  
-  await updateDoc(chatRef, {
-    title,
-    preview,
-    updatedAt: serverTimestamp(),
+  await cfFetch(`/api/chats/${encodeURIComponent(chatId)}`, {
+    method: 'PATCH',
+    body: { title, preview },
+    requireAuth: true,
   });
 }
 
 /**
  * Delete a chat
  */
-export async function deleteChat(userId: string, chatId: string): Promise<void> {
-  const chatRef = doc(db, `users/${userId}/chatHistory/${chatId}`);
-  await deleteDoc(chatRef);
+export async function deleteChat(_userId: string, chatId: string): Promise<void> {
+  await cfFetch(`/api/chats/${encodeURIComponent(chatId)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
 }
 
 /**
@@ -208,6 +150,6 @@ export function generateChatTitle(firstMessage: string): {
 } {
   const title = firstMessage.slice(0, 50) + (firstMessage.length > 50 ? '...' : '');
   const preview = firstMessage.slice(0, 100) + (firstMessage.length > 100 ? '...' : '');
-  
+
   return { title, preview };
 }

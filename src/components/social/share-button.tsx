@@ -111,7 +111,7 @@ export function ShareButton({ title, text, url, hashtags, className }: ShareButt
           <span>Share on WhatsApp</span>
         </DropdownMenuItem>
 
-        {typeof navigator !== "undefined" && navigator.share && (
+        {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
           <DropdownMenuItem onClick={handleNativeShare} className="gap-2">
             <Share2 className="w-4 h-4" />
             <span>More Options...</span>

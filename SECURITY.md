@@ -1,21 +1,15 @@
 # Security Policy
 
-## Supported Versions
-
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
-
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security vulnerability in **MALOLA** (including Firebase Auth token handling, Cloudflare Workers API endpoints, D1 database access, or client-side storage), please **do not open a public GitHub issue**.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Instead, report it privately to:
+- **Email:** `ph293815@gmail.com`
+
+Please include:
+1. A clear description of the issue and affected endpoint or file.
+2. Steps to reproduce or a proof-of-concept.
+3. Potential impact.
+
+We aim to acknowledge reports within **48 hours** and remediate confirmed issues promptly.

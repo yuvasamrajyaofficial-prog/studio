@@ -1,16 +1,4 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  updateDoc, 
-  deleteDoc,
-  query,
-  where,
-  orderBy,
-  serverTimestamp 
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 
 export interface ModerationReport {
   id: string;
@@ -25,14 +13,12 @@ export interface ModerationReport {
   createdAt?: any;
 }
 
-export async function getPendingReports() {
+export async function getPendingReports(): Promise<ModerationReport[]> {
   try {
-    const q = query(
-      collection(db, 'reports'),
-      where('status', '==', 'pending')
-    );
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ModerationReport));
+    const res = await cfFetch<{ reports: ModerationReport[] }>('/api/reports?status=pending', {
+      requireAuth: true,
+    });
+    return res.reports || [];
   } catch (error) {
     console.error('Failed to fetch moderation reports:', error);
     return [];
@@ -40,25 +26,22 @@ export async function getPendingReports() {
 }
 
 export async function dismissReport(reportId: string) {
-  const docRef = doc(db, 'reports', reportId);
-  await updateDoc(docRef, {
-    status: 'dismissed',
-    resolvedAt: serverTimestamp(),
+  await cfFetch(`/api/reports/${encodeURIComponent(reportId)}`, {
+    method: 'PATCH',
+    body: { action: 'dismiss' },
+    requireAuth: true,
   });
 }
 
-export async function resolveReportAndDelete(reportId: string, targetType: 'post' | 'comment', targetId: string, postId?: string) {
-  // Delete the reported post or comment
-  if (targetType === 'post') {
-    await deleteDoc(doc(db, 'posts', targetId));
-  } else if (targetType === 'comment' && postId) {
-    await deleteDoc(doc(db, 'posts', postId, 'comments', targetId));
-  }
-
-  // Update report status
-  const docRef = doc(db, 'reports', reportId);
-  await updateDoc(docRef, {
-    status: 'resolved',
-    resolvedAt: serverTimestamp(),
+export async function resolveReportAndDelete(
+  reportId: string,
+  targetType: 'post' | 'comment',
+  targetId: string,
+  _postId?: string
+) {
+  await cfFetch(`/api/reports/${encodeURIComponent(reportId)}`, {
+    method: 'PATCH',
+    body: { action: 'resolve', targetType, targetId },
+    requireAuth: true,
   });
 }

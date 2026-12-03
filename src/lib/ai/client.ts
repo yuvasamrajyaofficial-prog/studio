@@ -140,12 +140,16 @@ async function generateWithClaude(
       dangerouslyAllowBrowser: true // For client-side usage - NOT recommended for production
     });
     
+    const systemMsg = messages.find((m) => m.role === 'system')?.content;
+    const chatMessages = messages
+      .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role !== 'system')
+      .map((m) => ({ role: m.role, content: m.content }));
+
     const stream = await client.messages.create({
       model: 'claude-3-opus-20240229',
       max_tokens: 1024,
-      messages: messages
-        .filter(m => m.role !== 'system')
-        .map(m => ({ role: m.role, content: m.content })),
+      ...(systemMsg ? { system: systemMsg } : {}),
+      messages: chatMessages,
       stream: true,
     });
     

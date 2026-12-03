@@ -16,7 +16,7 @@ import { getRealTimePanchang, PanchangData } from '@/lib/panchang-calculator';
 import { cn } from '@/lib/utils';
 
 export default function CosmosPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [soulID, setSoulID] = useState<SoulID | null>(null);
   const [username, setUsername] = useState<string>('Seeker');
@@ -24,6 +24,7 @@ export default function CosmosPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       router.push('/login');
       return;
@@ -31,7 +32,7 @@ export default function CosmosPage() {
 
     setPanchang(getRealTimePanchang());
     loadUserData();
-  }, [user, router]);
+  }, [user, authLoading, router]);
 
   const loadUserData = async () => {
     if (!user) return;

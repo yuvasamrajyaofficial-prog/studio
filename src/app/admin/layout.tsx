@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { AdminHeader } from './components/admin-header';
+import { useAuth } from '@/contexts/auth-context';
 
 const ADMIN_NAV = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
@@ -30,9 +31,22 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { user, userProfile, loading } = useAuth();
 
-  // Check if user is admin (this would be handled by your auth logic)
-  const isAdmin = true; 
+  if (loading) {
+    return (
+      <div className="h-screen w-full flex items-center justify-center bg-background text-foreground">
+        Verifying admin permissions...
+      </div>
+    );
+  }
+
+  const isAdmin = Boolean(
+    user &&
+      (userProfile?.role === 'admin' ||
+        userProfile?.isAdmin ||
+        user.email?.toLowerCase() === 'ph293815@gmail.com')
+  );
 
   if (!isAdmin) {
     return (

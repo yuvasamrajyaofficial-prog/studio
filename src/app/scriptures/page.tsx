@@ -42,7 +42,7 @@ export default function ScripturesPage() {
   const handleScriptureClick = (scripture: Scripture) => {
     setActiveScripture(scripture);
     if (user) {
-      incrementUserStat(user.uid, 'scripturesRead' as any);
+      incrementUserStat(user.uid, 'scripturesRead');
     }
   };
 

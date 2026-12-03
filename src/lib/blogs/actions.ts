@@ -1,41 +1,21 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  query,
-  orderBy,
-  where
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 import { BlogPost } from '@/lib/admin/blog-actions';
 
-export async function getBlogs() {
-  const q = query(
-    collection(db, 'blogs'), 
-    where('published', '==', true),
-    orderBy('createdAt', 'desc')
-  );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as BlogPost));
+export async function getBlogs(): Promise<BlogPost[]> {
+  try {
+    const res = await cfFetch<{ blogs: BlogPost[] }>('/api/blogs');
+    return res.blogs || [];
+  } catch (error) {
+    console.error('Failed to fetch blogs from Cloudflare:', error);
+    return [];
+  }
 }
 
-export async function getBlogBySlug(slug: string) {
-  // Try to find by slug field first
-  const q = query(collection(db, 'blogs'), where('slug', '==', slug));
-  const snapshot = await getDocs(q);
-  
-  if (!snapshot.empty) {
-    const doc = snapshot.docs[0];
-    return { id: doc.id, ...doc.data() } as BlogPost;
+export async function getBlogBySlug(slug: string): Promise<BlogPost | null> {
+  try {
+    const res = await cfFetch<{ blog: BlogPost }>(`/api/blogs/${encodeURIComponent(slug)}`);
+    return res.blog || null;
+  } catch {
+    return null;
   }
-
-  // Fallback: try to find by ID (if slug matches ID)
-  const docRef = doc(db, 'blogs', slug);
-  const docSnap = await getDoc(docRef);
-  if (docSnap.exists()) {
-    return { id: docSnap.id, ...docSnap.data() } as BlogPost;
-  }
-  
-  return null;
 }

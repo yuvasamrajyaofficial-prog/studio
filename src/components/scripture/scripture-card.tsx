@@ -11,13 +11,16 @@ interface ScriptureCardProps {
 }
 
 export function ScriptureCard({ scripture }: ScriptureCardProps) {
+  const titleText = typeof scripture.title === 'string' ? scripture.title : scripture.title?.en || 'Untitled';
+  const descText = typeof scripture.description === 'string' ? scripture.description : scripture.description?.en || '';
+
   return (
     <Card className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow duration-300">
       <div className="relative h-48 w-full bg-muted">
-        {scripture.coverImageUrl ? (
+        {scripture.coverImage ? (
           <Image
-            src={scripture.coverImageUrl}
-            alt={scripture.title}
+            src={scripture.coverImage}
+            alt={titleText}
             fill
             className="object-cover"
           />
@@ -28,22 +31,22 @@ export function ScriptureCard({ scripture }: ScriptureCardProps) {
         )}
         <div className="absolute top-2 right-2">
           <Badge variant="secondary" className="bg-background/80 backdrop-blur-sm">
-            {scripture.language}
+            {scripture.languages?.[0]?.toUpperCase() || 'SA'}
           </Badge>
         </div>
       </div>
       
       <CardHeader className="pb-2">
         <div className="flex justify-between items-start">
-          <CardTitle className="text-xl font-headline line-clamp-1">{scripture.title}</CardTitle>
+          <CardTitle className="text-xl font-headline line-clamp-1">{titleText}</CardTitle>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
           <span className="flex items-center gap-1">
-            <MapPin className="h-3 w-3" /> {scripture.region}
+            <MapPin className="h-3 w-3" /> {scripture.tradition || 'Universal'}
           </span>
-          {scripture.era && (
+          {scripture.yuga && (
             <span className="flex items-center gap-1 border-l pl-2 ml-1">
-              <Clock className="h-3 w-3" /> {scripture.era.replace('_', ' ')}
+              <Clock className="h-3 w-3" /> {scripture.yuga} Yuga
             </span>
           )}
         </div>
@@ -51,10 +54,10 @@ export function ScriptureCard({ scripture }: ScriptureCardProps) {
       
       <CardContent className="flex-1">
         <p className="text-sm text-muted-foreground line-clamp-3">
-          {scripture.description}
+          {descText}
         </p>
         <div className="flex flex-wrap gap-1 mt-3">
-          {scripture.tags.slice(0, 3).map(tag => (
+          {(scripture.tags || []).slice(0, 3).map(tag => (
             <Badge key={tag} variant="outline" className="text-xs font-normal">
               {tag}
             </Badge>

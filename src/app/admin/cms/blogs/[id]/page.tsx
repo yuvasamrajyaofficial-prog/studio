@@ -12,8 +12,8 @@ import { ArrowLeft, Save, Loader2, Image as ImageIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Switch } from '@/components/ui/switch';
 import { getBlogById, createBlog, updateBlog, BlogPost } from '@/lib/admin/blog-actions';
-import { getScriptures } from '@/lib/admin/actions';
-import type { Scripture } from '@/types/schema';
+import { getAllScriptures } from '@/lib/admin/scripture-actions';
+import type { Scripture } from '@/types/scripture';
 import ReactMarkdown from 'react-markdown';
 
 export default function BlogEditorPage() {
@@ -49,7 +49,7 @@ export default function BlogEditorPage() {
 
   const loadScriptures = async () => {
     try {
-      const list = await getScriptures();
+      const list = await getAllScriptures();
       setScriptures(list as Scripture[]);
     } catch (err) {
       console.error('Failed to load scriptures:', err);

@@ -27,7 +27,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 
 export default function SettingsPage() {
-  const { user, userProfile } = useAuth();
+  const { user, userProfile, loading: authLoading } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -38,6 +38,12 @@ export default function SettingsPage() {
   const [aiProvider, setAiProvider] = useState("gemini");
   const [theme, setTheme] = useState("system");
   const [language, setLanguage] = useState("en");
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/login");
+    }
+  }, [authLoading, user, router]);
 
   // Initialize state from profile
   useEffect(() => {
@@ -51,8 +57,7 @@ export default function SettingsPage() {
     }
   }, [userProfile, user]);
 
-  if (!user) {
-    router.push("/login");
+  if (authLoading || !user) {
     return null;
   }
 

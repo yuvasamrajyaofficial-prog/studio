@@ -18,6 +18,8 @@ export default function ScriptureManagement() {
   const [scriptures, setScriptures] = useState<Scripture[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [traditionFilter, setTraditionFilter] = useState('all');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -64,11 +66,23 @@ export default function ScriptureManagement() {
     }
   };
 
+  const categories = Array.from(
+    new Set(scriptures.map((s: any) => s.category).filter(Boolean))
+  ) as string[];
+  const traditions = Array.from(
+    new Set(scriptures.map((s) => s.tradition).filter(Boolean))
+  ) as string[];
+
   const filteredScriptures = scriptures.filter(s => {
     const titleVal = s.title?.en || '';
     const traditionVal = s.tradition || '';
+    const categoryVal = (s as any).category || '';
     const query = searchQuery.toLowerCase();
-    return titleVal.toLowerCase().includes(query) || traditionVal.toLowerCase().includes(query);
+    const matchesSearch =
+      titleVal.toLowerCase().includes(query) || traditionVal.toLowerCase().includes(query);
+    const matchesCategory = categoryFilter === 'all' || categoryVal === categoryFilter;
+    const matchesTradition = traditionFilter === 'all' || traditionVal === traditionFilter;
+    return matchesSearch && matchesCategory && matchesTradition;
   });
 
   return (
@@ -86,7 +100,7 @@ export default function ScriptureManagement() {
         </Button>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input 
@@ -96,12 +110,32 @@ export default function ScriptureManagement() {
             className="pl-10 bg-muted/20 border-border/50 text-foreground"
           />
         </div>
+        <select
+          value={categoryFilter}
+          onChange={e => setCategoryFilter(e.target.value)}
+          className="h-10 rounded-md bg-muted/20 border border-border/50 px-3 text-sm text-foreground"
+        >
+          <option value="all">All Categories</option>
+          {categories.map(cat => (
+            <option key={cat} value={cat}>{cat}</option>
+          ))}
+        </select>
+        <select
+          value={traditionFilter}
+          onChange={e => setTraditionFilter(e.target.value)}
+          className="h-10 rounded-md bg-muted/20 border border-border/50 px-3 text-sm text-foreground"
+        >
+          <option value="all">All Traditions</option>
+          {traditions.map(tr => (
+            <option key={tr} value={tr}>{tr}</option>
+          ))}
+        </select>
       </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading scriptures from Firestore...</p>
+          <p className="text-sm text-muted-foreground">Loading scriptures from Cloudflare D1...</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

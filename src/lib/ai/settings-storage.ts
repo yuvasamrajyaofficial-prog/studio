@@ -1,5 +1,4 @@
-import { db } from '../firebase/config';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 
 export type Provider = 'gemini' | 'openai' | 'claude';
 
@@ -114,45 +113,55 @@ async function decryptKey(encrypted: string, userId: string): Promise<string> {
 }
 
 /**
- * Save AI settings to Firestore
+ * Save AI settings to Cloudflare D1
  */
 export async function saveAISettings(
   userId: string,
   settings: AISettings
 ): Promise<void> {
-  const settingsRef = doc(db, `users/${userId}/settings/ai`);
-  
   const encryptedApiKey = await encryptKey(settings.apiKey, userId);
 
-  await setDoc(settingsRef, {
-    provider: settings.provider,
-    apiKey: encryptedApiKey,
-    isValid: settings.isValid,
-    lastTested: settings.lastTested ? serverTimestamp() : null,
-    updatedAt: serverTimestamp(),
+  await cfFetch('/api/ai-settings', {
+    method: 'POST',
+    body: {
+      provider: settings.provider,
+      encryptedApiKey,
+      isValid: settings.isValid,
+    },
+    requireAuth: true,
   });
 }
 
 /**
- * Get AI settings from Firestore
+ * Get AI settings from Cloudflare D1
  */
 export async function getAISettings(userId: string): Promise<AISettings | null> {
-  const settingsRef = doc(db, `users/${userId}/settings/ai`);
-  const snapshot = await getDoc(settingsRef);
-  
-  if (!snapshot.exists()) {
+  try {
+    const res = await cfFetch<{
+      settings: {
+        provider: Provider;
+        encryptedApiKey: string;
+        isValid: boolean;
+        lastTested?: string;
+      } | null;
+    }>('/api/ai-settings', { requireAuth: true });
+
+    if (!res.settings || !res.settings.encryptedApiKey) {
+      return null;
+    }
+
+    const decryptedApiKey = await decryptKey(res.settings.encryptedApiKey, userId);
+
+    return {
+      provider: res.settings.provider,
+      apiKey: decryptedApiKey,
+      isValid: res.settings.isValid,
+      lastTested: res.settings.lastTested ? new Date(res.settings.lastTested) : undefined,
+    };
+  } catch (error) {
+    console.error('Failed to get AI settings from Cloudflare:', error);
     return null;
   }
-  
-  const data = snapshot.data();
-  const decryptedApiKey = await decryptKey(data.apiKey, userId);
-  
-  return {
-    provider: data.provider,
-    apiKey: decryptedApiKey,
-    isValid: data.isValid,
-    lastTested: data.lastTested?.toDate(),
-  };
 }
 
 /**
@@ -223,15 +232,11 @@ export async function testAPIKey(
 }
 
 /**
- * Delete AI settings
+ * Delete AI settings in Cloudflare D1
  */
-export async function deleteAISettings(userId: string): Promise<void> {
-  const settingsRef = doc(db, `users/${userId}/settings/ai`);
-  await setDoc(settingsRef, {
-    provider: null,
-    apiKey: null,
-    isValid: false,
-    lastTested: null,
-    updatedAt: serverTimestamp(),
+export async function deleteAISettings(_userId: string): Promise<void> {
+  await cfFetch('/api/ai-settings', {
+    method: 'DELETE',
+    requireAuth: true,
   });
 }

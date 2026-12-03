@@ -115,7 +115,7 @@ export function YugaTimeline({
                 isActive ? 'ring-1' : 'hover:scale-[1.02]'
               }`}
               style={{
-                ringColor: isActive ? yuga.color : 'transparent',
+                borderColor: isActive ? yuga.color : undefined,
                 boxShadow: isActive ? `0 0 30px ${yuga.glow}, inset 0 1px 0 rgba(255,255,255,0.1)` : 'none',
               }}
               whileTap={{ scale: 0.97 }}

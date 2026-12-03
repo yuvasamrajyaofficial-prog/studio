@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 import { getScriptureSummaryAction } from '@/app/actions';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '../ui/form';
+import { useAuth } from '@/contexts/auth-context';
 
 const chatSchema = z.object({
   message: z.string().min(1, 'Message cannot be empty.'),
@@ -32,6 +33,7 @@ type Message = {
 };
 
 export function AIModal() {
+  const { user } = useAuth();
   const { open, setOpen } = useAIState();
   const [messages, setMessages] = React.useState<Message[]>([
         {

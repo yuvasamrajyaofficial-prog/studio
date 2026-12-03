@@ -1,18 +1,4 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  setDoc, 
-  addDoc, 
-  updateDoc, 
-  deleteDoc,
-  query,
-  orderBy,
-  where,
-  serverTimestamp 
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 
 export interface WisdomEntry {
   id: string;
@@ -26,59 +12,48 @@ export interface WisdomEntry {
   updatedAt?: any;
 }
 
-export async function getAllWisdomEntries() {
+export async function getAllWisdomEntries(): Promise<WisdomEntry[]> {
   try {
-    const q = query(collection(db, 'wisdom'), orderBy('publishDate', 'desc'));
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as WisdomEntry));
+    const res = await cfFetch<{ entries: WisdomEntry[] }>('/api/wisdom');
+    return res.entries || [];
   } catch (error) {
     console.error('Failed to get wisdom entries:', error);
     return [];
   }
 }
 
-export async function getWisdomByDate(dateStr: string) {
+export async function getWisdomByDate(dateStr: string): Promise<WisdomEntry | null> {
   try {
-    const q = query(
-      collection(db, 'wisdom'), 
-      where('publishDate', '==', dateStr),
-      where('published', '==', true)
+    const res = await cfFetch<{ wisdom: WisdomEntry | null }>(
+      `/api/wisdom?date=${encodeURIComponent(dateStr)}`
     );
-    const snapshot = await getDocs(q);
-    if (!snapshot.empty) {
-      const firstDoc = snapshot.docs[0];
-      return { id: firstDoc.id, ...firstDoc.data() } as WisdomEntry;
-    }
-    return null;
+    return res.wisdom || null;
   } catch (error) {
     console.error('Failed to get wisdom for date:', error);
     return null;
   }
 }
 
-export async function createWisdomEntry(data: Partial<WisdomEntry>) {
-  const collectionRef = collection(db, 'wisdom');
-  const newDocRef = doc(collectionRef);
-  const id = newDocRef.id;
-
-  await setDoc(newDocRef, {
-    ...data,
-    id,
-    published: data.published ?? true,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+export async function createWisdomEntry(data: Partial<WisdomEntry>): Promise<string> {
+  const res = await cfFetch<{ id: string }>('/api/wisdom', {
+    method: 'POST',
+    body: data,
+    requireAuth: true,
   });
-  return id;
+  return res.id;
 }
 
 export async function updateWisdomEntry(id: string, data: Partial<WisdomEntry>) {
-  const docRef = doc(db, 'wisdom', id);
-  await updateDoc(docRef, {
-    ...data,
-    updatedAt: serverTimestamp(),
+  await cfFetch(`/api/wisdom/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: data,
+    requireAuth: true,
   });
 }
 
 export async function deleteWisdomEntry(id: string) {
-  await deleteDoc(doc(db, 'wisdom', id));
+  await cfFetch(`/api/wisdom/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
 }

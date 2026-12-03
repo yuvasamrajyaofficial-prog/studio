@@ -43,3 +43,9 @@ next-env.d.ts
 # firebase
 firebase-debug.log
 firestore-debug.log
+
+# local logs & generated artifacts
+*.log
+*_log*.txt
+*crash*.json
+cloudflare/worker/dist/

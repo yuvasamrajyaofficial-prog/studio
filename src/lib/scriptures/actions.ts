@@ -1,68 +1,58 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  updateDoc,
-  query,
-  orderBy,
-  serverTimestamp
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 import { Scripture, Chapter, Verse } from '@/types/scripture';
 
-export async function getScriptures() {
-  const q = query(collection(db, 'scriptures'), orderBy('title.en'));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scripture));
-}
-
-export async function getScriptureBySlug(slug: string) {
-  const docRef = doc(db, 'scriptures', slug);
-  const snapshot = await getDoc(docRef);
-  if (snapshot.exists()) {
-    return { id: snapshot.id, ...snapshot.data() } as Scripture;
+export async function getScriptures(): Promise<Scripture[]> {
+  try {
+    const res = await cfFetch<{ scriptures: Scripture[] }>('/api/scriptures');
+    return res.scriptures || [];
+  } catch (error) {
+    console.error('Failed to fetch scriptures from Cloudflare:', error);
+    return [];
   }
-  return null;
 }
 
-export async function getChapters(scriptureId: string) {
-  const q = query(
-    collection(db, 'scriptures', scriptureId, 'chapters'), 
-    orderBy('number')
-  );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chapter));
+export async function getScriptureBySlug(slug: string): Promise<Scripture | null> {
+  try {
+    const res = await cfFetch<{ scripture: Scripture }>(`/api/scriptures/${encodeURIComponent(slug)}`);
+    return res.scripture || null;
+  } catch {
+    return null;
+  }
 }
 
-export async function getVerses(scriptureId: string, chapterId: string) {
-  const q = query(
-    collection(db, 'scriptures', scriptureId, 'chapters', chapterId, 'verses'), 
-    orderBy('number')
-  );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Verse));
+export async function getChapters(scriptureId: string): Promise<Chapter[]> {
+  try {
+    const res = await cfFetch<{ chapters: Chapter[] }>(
+      `/api/scriptures/${encodeURIComponent(scriptureId)}/chapters`
+    );
+    return res.chapters || [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getVerses(scriptureId: string, chapterId: string): Promise<Verse[]> {
+  try {
+    const res = await cfFetch<{ verses: Verse[] }>(
+      `/api/chapters/${encodeURIComponent(chapterId)}/verses`
+    );
+    return res.verses || [];
+  } catch {
+    return [];
+  }
 }
 
 export async function recalculateScriptureCounts(scriptureId: string) {
   try {
-    const chaptersSnap = await getDocs(collection(db, 'scriptures', scriptureId, 'chapters'));
-    const totalChapters = chaptersSnap.size;
-
-    let totalVerses = 0;
-    for (const chapterDoc of chaptersSnap.docs) {
-      const versesSnap = await getDocs(collection(db, 'scriptures', scriptureId, 'chapters', chapterDoc.id, 'verses'));
-      totalVerses += versesSnap.size;
-    }
-
-    const scriptureRef = doc(db, 'scriptures', scriptureId);
-    await updateDoc(scriptureRef, {
-      totalChapters,
-      totalVerses,
-      updatedAt: serverTimestamp(),
-    });
-
-    return { success: true, totalChapters, totalVerses };
+    const res = await cfFetch<{ success: boolean; totalChapters: number; totalVerses: number }>(
+      `/api/scriptures/${encodeURIComponent(scriptureId)}/recalculate`,
+      { method: 'POST', requireAuth: true }
+    );
+    return {
+      success: true,
+      totalChapters: res.totalChapters,
+      totalVerses: res.totalVerses,
+    };
   } catch (error) {
     console.error(`Failed to recalculate counts for scripture ${scriptureId}:`, error);
     return { success: false, error };

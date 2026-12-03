@@ -86,7 +86,7 @@ export default function CommunityPage() {
                   ))}
               </div>
 
-              <PostComposer />
+              <PostComposer onPostCreated={loadPosts} />
 
               <div className="space-y-4">
                 {isLoading ? (

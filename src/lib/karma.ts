@@ -1,5 +1,4 @@
-import { db } from '@/lib/firebase/config';
-import { doc, updateDoc, increment, serverTimestamp } from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 
 export const KARMA_REWARDS = {
   SADHANA_COMPLETE: 25,
@@ -13,11 +12,10 @@ export async function awardKarmaPoints(userId: string, points: number, reason: s
   if (!userId || points <= 0) return;
 
   try {
-    const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, {
-      karma: increment(points),
-      'karmaMeter.points': increment(points),
-      updatedAt: serverTimestamp(),
+    await cfFetch(`/api/users/${encodeURIComponent(userId)}/karma`, {
+      method: 'POST',
+      body: { points, action: reason },
+      requireAuth: true,
     });
     return { success: true, pointsAwarded: points, reason };
   } catch (error) {

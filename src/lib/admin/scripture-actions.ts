@@ -1,120 +1,120 @@
-import { db } from '@/lib/firebase/config';
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  setDoc, 
-  addDoc, 
-  updateDoc, 
-  deleteDoc,
-  query,
-  orderBy,
-  where,
-  serverTimestamp 
-} from 'firebase/firestore';
+import { cfFetch } from '@/lib/cloudflare/client';
 import { Scripture, Chapter, Verse } from '@/types/scripture';
 
 // --- Scriptures ---
 
-export async function getAllScriptures() {
-  const q = query(collection(db, 'scriptures'), orderBy('title.en'));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scripture));
+export async function getAllScriptures(): Promise<Scripture[]> {
+  const res = await cfFetch<{ scriptures: Scripture[] }>('/api/scriptures');
+  return res.scriptures || [];
 }
 
-export async function getScriptureById(id: string) {
-  const docRef = doc(db, 'scriptures', id);
-  const snapshot = await getDoc(docRef);
-  if (snapshot.exists()) {
-    return { id: snapshot.id, ...snapshot.data() } as Scripture;
+export async function getScriptureById(id: string): Promise<Scripture | null> {
+  try {
+    const res = await cfFetch<{ scripture: Scripture }>(`/api/scriptures/${encodeURIComponent(id)}`);
+    return res.scripture || null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
-export async function createScripture(data: Partial<Scripture>) {
-  // If ID is provided (slug), use it, otherwise auto-gen
-  const id = data.slug || doc(collection(db, 'scriptures')).id;
-  const docRef = doc(db, 'scriptures', id);
-  
-  await setDoc(docRef, {
-    ...data,
-    id,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+export async function createScripture(data: Partial<Scripture>): Promise<string> {
+  const res = await cfFetch<{ id: string }>('/api/scriptures', {
+    method: 'POST',
+    body: data,
+    requireAuth: true,
   });
-  return id;
+  return res.id;
 }
 
 export async function updateScripture(id: string, data: Partial<Scripture>) {
-  const docRef = doc(db, 'scriptures', id);
-  await updateDoc(docRef, {
-    ...data,
-    updatedAt: serverTimestamp(),
+  await cfFetch(`/api/scriptures/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: data,
+    requireAuth: true,
   });
 }
 
 export async function deleteScripture(id: string) {
-  await deleteDoc(doc(db, 'scriptures', id));
+  await cfFetch(`/api/scriptures/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
 }
 
 // --- Chapters ---
 
-export async function getChapters(scriptureId: string) {
-  const q = query(
-    collection(db, 'scriptures', scriptureId, 'chapters'), 
-    orderBy('number')
+export async function getChapters(scriptureId: string): Promise<Chapter[]> {
+  const res = await cfFetch<{ chapters: Chapter[] }>(
+    `/api/scriptures/${encodeURIComponent(scriptureId)}/chapters`
   );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Chapter));
+  return res.chapters || [];
 }
 
-export async function createChapter(scriptureId: string, data: Partial<Chapter>) {
-  const collectionRef = collection(db, 'scriptures', scriptureId, 'chapters');
-  const docRef = await addDoc(collectionRef, {
-    ...data,
-    scriptureId,
-    createdAt: serverTimestamp(),
-  });
-  return docRef.id;
+export async function createChapter(scriptureId: string, data: Partial<Chapter>): Promise<string> {
+  const res = await cfFetch<{ id: string }>(
+    `/api/scriptures/${encodeURIComponent(scriptureId)}/chapters`,
+    {
+      method: 'POST',
+      body: data,
+      requireAuth: true,
+    }
+  );
+  return res.id;
 }
 
 export async function updateChapter(scriptureId: string, chapterId: string, data: Partial<Chapter>) {
-  const docRef = doc(db, 'scriptures', scriptureId, 'chapters', chapterId);
-  await updateDoc(docRef, data);
+  await cfFetch(
+    `/api/scriptures/${encodeURIComponent(scriptureId)}/chapters/${encodeURIComponent(chapterId)}`,
+    {
+      method: 'PATCH',
+      body: data,
+      requireAuth: true,
+    }
+  );
 }
 
 export async function deleteChapter(scriptureId: string, chapterId: string) {
-  await deleteDoc(doc(db, 'scriptures', scriptureId, 'chapters', chapterId));
+  await cfFetch(
+    `/api/scriptures/${encodeURIComponent(scriptureId)}/chapters/${encodeURIComponent(chapterId)}`,
+    {
+      method: 'DELETE',
+      requireAuth: true,
+    }
+  );
 }
 
 // --- Verses ---
 
-export async function getVerses(scriptureId: string, chapterId: string) {
-  const q = query(
-    collection(db, 'scriptures', scriptureId, 'chapters', chapterId, 'verses'), 
-    orderBy('number')
+export async function getVerses(scriptureId: string, chapterId: string): Promise<Verse[]> {
+  const res = await cfFetch<{ verses: Verse[] }>(
+    `/api/chapters/${encodeURIComponent(chapterId)}/verses`
   );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Verse));
+  return res.verses || [];
 }
 
-export async function createVerse(scriptureId: string, chapterId: string, data: Partial<Verse>) {
-  const collectionRef = collection(db, 'scriptures', scriptureId, 'chapters', chapterId, 'verses');
-  const docRef = await addDoc(collectionRef, {
-    ...data,
-    scriptureId,
-    chapterId,
-    createdAt: serverTimestamp(),
-  });
-  return docRef.id;
+export async function createVerse(scriptureId: string, chapterId: string, data: Partial<Verse>): Promise<string> {
+  const res = await cfFetch<{ id: string }>(
+    `/api/chapters/${encodeURIComponent(chapterId)}/verses`,
+    {
+      method: 'POST',
+      body: { ...data, scriptureId },
+      requireAuth: true,
+    }
+  );
+  return res.id;
 }
 
 export async function updateVerse(scriptureId: string, chapterId: string, verseId: string, data: Partial<Verse>) {
-  const docRef = doc(db, 'scriptures', scriptureId, 'chapters', chapterId, 'verses', verseId);
-  await updateDoc(docRef, data);
+  await cfFetch(`/api/verses/${encodeURIComponent(verseId)}`, {
+    method: 'PATCH',
+    body: data,
+    requireAuth: true,
+  });
 }
 
 export async function deleteVerse(scriptureId: string, chapterId: string, verseId: string) {
-  await deleteDoc(doc(db, 'scriptures', scriptureId, 'chapters', chapterId, 'verses', verseId));
+  await cfFetch(`/api/verses/${encodeURIComponent(verseId)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
 }
