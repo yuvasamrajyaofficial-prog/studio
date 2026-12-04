@@ -1,5 +1,5 @@
 import type { AuthUser, Env } from '../types';
-import { isUserAdmin } from '../auth';
+import { isConfiguredAdminEmail, isUserAdmin } from '../auth';
 import { errorResponse, jsonResponse, readJsonBody, safeJsonParse } from '../utils';
 
 interface UserRow {
@@ -132,9 +132,7 @@ export async function handleUsersRoute(
       if (!body) return errorResponse('Invalid JSON', 400);
 
       const email = String(body.email || authUser.email || '');
-      const isAdminEmail = Boolean(
-        email && env.ADMIN_EMAIL && email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()
-      );
+      const isAdminEmail = isConfiguredAdminEmail(email, env);
       const role = isAdminEmail ? 'admin' : String(body.role || 'user');
       const karmaMeter = body.karmaMeter || { points: 0, level: 1, glowColor: '#4ECDC4', activities: [] };
 

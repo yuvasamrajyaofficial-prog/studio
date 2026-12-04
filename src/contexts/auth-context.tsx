@@ -35,17 +35,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setUser(user);
-      
-      if (user) {
-        // Fetch extended user profile from Firestore
-        const profile = await getUserProfile(user.uid);
+    if (!auth) {
+      setLoading(false);
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+
+      if (currentUser) {
+        let profile = await getUserProfile(currentUser.uid);
+        if (!profile && currentUser.email) {
+          try {
+            await createUserProfile(currentUser.uid, {
+              uid: currentUser.uid,
+              email: currentUser.email,
+              ...(currentUser.displayName ? { displayName: currentUser.displayName } : {}),
+              ...(currentUser.photoURL ? { photoURL: currentUser.photoURL } : {}),
+              karmaMeter: { points: 0, level: 1, glowColor: '#4ECDC4' },
+            });
+            profile = await getUserProfile(currentUser.uid);
+          } catch (syncError) {
+            console.error('Failed to initialize user profile in Cloudflare D1:', syncError);
+          }
+        }
         setUserProfile(profile);
       } else {
         setUserProfile(null);
       }
-      
+
       setLoading(false);
     });
 

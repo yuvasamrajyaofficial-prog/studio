@@ -16,6 +16,7 @@ interface ScriptureRow {
   tags_json: string;
   total_chapters: number;
   total_verses: number;
+  pdf_count?: number;
   is_published: number;
   created_at: string;
   updated_at: string;
@@ -66,6 +67,7 @@ function mapScripture(row: ScriptureRow) {
     tags: safeJsonParse(row.tags_json, []),
     totalChapters: row.total_chapters,
     verses: row.total_verses,
+    pdfCount: Number(row.pdf_count || 0),
     isPublished: row.is_published === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -139,9 +141,26 @@ export async function handleScripturesRoute(
 ): Promise<Response | null> {
   const method = request.method;
 
-  // List all scriptures
+  // List all scriptures (or only available books with ?available=1)
   if (path === '/api/scriptures' && method === 'GET') {
-    const { results } = await env.DB.prepare('SELECT * FROM scriptures ORDER BY id ASC').all<ScriptureRow>();
+    const url = new URL(request.url);
+    const availableOnly = url.searchParams.get('available') === '1';
+    const sql = `
+      SELECT s.*,
+        (SELECT COUNT(*) FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf') AS pdf_count
+      FROM scriptures s
+      ${
+        availableOnly
+          ? `WHERE s.is_published = 1 AND (
+              s.total_chapters > 0
+              OR s.total_verses > 0
+              OR EXISTS (SELECT 1 FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf')
+            )`
+          : ''
+      }
+      ORDER BY s.updated_at DESC, s.id ASC
+    `;
+    const { results } = await env.DB.prepare(sql).all<ScriptureRow>();
     return jsonResponse({ scriptures: results.map(mapScripture) });
   }
 
@@ -407,11 +426,53 @@ export async function handleScripturesRoute(
   if (singleScriptureMatch) {
     const id = decodeURIComponent(singleScriptureMatch[1]);
     if (method === 'GET') {
-      const row = await env.DB.prepare('SELECT * FROM scriptures WHERE id = ? OR slug = ?')
+      const url = new URL(request.url);
+      const withContent = url.searchParams.get('withContent') === '1';
+      const row = await env.DB.prepare(
+        `SELECT s.*,
+           (SELECT COUNT(*) FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf') AS pdf_count
+         FROM scriptures s
+         WHERE s.id = ? OR s.slug = ?`
+      )
         .bind(id, id)
         .first<ScriptureRow>();
       if (!row) return errorResponse('Scripture not found', 404);
-      return jsonResponse({ scripture: mapScripture(row) });
+
+      if (!withContent) {
+        return jsonResponse({ scripture: mapScripture(row) });
+      }
+
+      const [chaptersRes, versesRes, mediaRes] = await Promise.all([
+        env.DB.prepare('SELECT * FROM chapters WHERE scripture_id = ? ORDER BY number ASC')
+          .bind(row.id)
+          .all<ChapterRow>(),
+        env.DB.prepare('SELECT * FROM verses WHERE scripture_id = ? ORDER BY sort_order ASC, number ASC')
+          .bind(row.id)
+          .all<VerseRow>(),
+        env.DB.prepare(
+          'SELECT * FROM media WHERE scripture_id = ? ORDER BY order_index ASC, uploaded_at DESC'
+        )
+          .bind(row.id)
+          .all<Record<string, any>>(),
+      ]);
+
+      return jsonResponse({
+        scripture: mapScripture(row),
+        chapters: chaptersRes.results.map(mapChapter),
+        verses: versesRes.results.map(mapVerse),
+        media: mediaRes.results.map((m) => ({
+          id: m.id,
+          title: m.title,
+          description: m.description || '',
+          fileUrl: m.file_url,
+          fileType: m.file_type,
+          fileName: m.file_name,
+          orderIndex: m.order_index ?? 0,
+          scriptureId: m.scripture_id || undefined,
+          storagePath: m.storage_path || undefined,
+          uploadedAt: m.uploaded_at,
+        })),
+      });
     }
     if (method === 'PATCH') {
       if (!authUser) return errorResponse('Unauthorized', 401);

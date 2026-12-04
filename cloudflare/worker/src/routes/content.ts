@@ -1,6 +1,6 @@
 import type { AuthUser, Env } from '../types';
 import { isUserAdmin } from '../auth';
-import { errorResponse, jsonResponse, readJsonBody, safeJsonParse } from '../utils';
+import { CORS_HEADERS, errorResponse, jsonResponse, readJsonBody, safeJsonParse } from '../utils';
 
 function mapBlog(row: Record<string, any>) {
   return {
@@ -78,6 +78,59 @@ function mapMedia(row: Record<string, any>) {
     storagePath: row.storage_path || undefined,
     uploadedAt: row.uploaded_at,
   };
+}
+
+async function resolveOrCreateBookScripture(
+  env: Env,
+  opts: {
+    scriptureId?: string | null;
+    bookTitle?: string;
+    bookSubtitle?: string;
+    bookDescription?: string;
+    bookCategory?: string;
+    bookTradition?: string;
+    bookYuga?: string;
+    bookAuthor?: string;
+    bookCoverImage?: string;
+  }
+): Promise<string | null> {
+  const existingId = String(opts.scriptureId || '').trim();
+  if (existingId) return existingId;
+  const bookTitle = String(opts.bookTitle || '').trim();
+  if (!bookTitle) return null;
+
+  const baseSlug =
+    bookTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'book';
+  const existingBook = await env.DB.prepare('SELECT id FROM scriptures WHERE id = ? OR slug = ?')
+    .bind(baseSlug, baseSlug)
+    .first<{ id: string }>();
+  const resolvedId = existingBook ? `${baseSlug}-${crypto.randomUUID().slice(0, 4)}` : baseSlug;
+
+  await env.DB.prepare(
+    `INSERT INTO scriptures (
+      id, slug, title_json, description_json, category, tradition, yuga,
+      author, cover_image, languages_json, tags_json, is_published
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  )
+    .bind(
+      resolvedId,
+      resolvedId,
+      JSON.stringify({ en: bookTitle, sa: String(opts.bookSubtitle || '') }),
+      JSON.stringify({ en: String(opts.bookDescription || '') }),
+      String(opts.bookCategory || 'Puranas'),
+      String(opts.bookTradition || 'Hinduism'),
+      String(opts.bookYuga || 'Timeless'),
+      String(opts.bookAuthor || 'MALOLA Library'),
+      String(opts.bookCoverImage || ''),
+      JSON.stringify(['en', 'sa']),
+      JSON.stringify(['Book', 'PDF'])
+    )
+    .run();
+
+  return resolvedId;
 }
 
 export async function handleContentRoute(
@@ -478,6 +531,19 @@ export async function handleContentRoute(
     if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
     const body = await readJsonBody<Record<string, any>>(request);
     if (!body?.title || !body?.fileUrl) return errorResponse('Missing title or fileUrl', 400);
+
+    const resolvedScriptureId = await resolveOrCreateBookScripture(env, {
+      scriptureId: body.scriptureId,
+      bookTitle: body.bookTitle,
+      bookSubtitle: body.bookSubtitle,
+      bookDescription: body.bookDescription || body.description,
+      bookCategory: body.bookCategory,
+      bookTradition: body.bookTradition,
+      bookYuga: body.bookYuga,
+      bookAuthor: body.bookAuthor,
+      bookCoverImage: body.bookCoverImage,
+    });
+
     const id = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO media (id, title, description, file_url, file_type, file_name, order_index, scripture_id, storage_path)
@@ -491,11 +557,199 @@ export async function handleContentRoute(
         body.fileType || 'image',
         body.fileName || body.title,
         Number(body.orderIndex || 0),
-        body.scriptureId || null,
+        resolvedScriptureId,
         body.storagePath || null
       )
       .run();
-    return jsonResponse({ success: true, id });
+
+    if (resolvedScriptureId) {
+      await env.DB.prepare("UPDATE scriptures SET updated_at = datetime('now') WHERE id = ?")
+        .bind(resolvedScriptureId)
+        .run();
+    }
+    return jsonResponse({ success: true, id, scriptureId: resolvedScriptureId });
+  }
+
+  // Upload binary PDF/media directly into Cloudflare KV (up to 24 MiB) + optional Book creation
+  if (path === '/api/media/upload' && method === 'POST') {
+    if (!authUser) return errorResponse('Unauthorized', 401);
+    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return errorResponse('Expected multipart/form-data upload', 400);
+    }
+
+    const fileEntry = form.get('file');
+    if (!fileEntry || typeof fileEntry === 'string') {
+      return errorResponse('Missing PDF/media file in form field "file"', 400);
+    }
+
+    const fileObj = fileEntry as unknown as File;
+    const maxBytes = 24 * 1024 * 1024; // KV limit is 25 MiB per key
+    if (fileObj.size <= 0) {
+      return errorResponse('Uploaded file is empty', 400);
+    }
+    if (fileObj.size > maxBytes) {
+      return errorResponse(
+        'File exceeds Cloudflare KV 24 MiB direct upload limit. Please host larger files externally and attach via PDF URL.',
+        413
+      );
+    }
+
+    const title = String(form.get('title') || fileObj.name.replace(/\.[^.]+$/, '') || 'Book PDF').trim();
+    const description = String(form.get('description') || '').trim();
+    const fileType = String(form.get('fileType') || 'pdf').trim() || 'pdf';
+    const orderIndex = Number(form.get('orderIndex') || 1);
+    const resolvedScriptureId = await resolveOrCreateBookScripture(env, {
+      scriptureId: String(form.get('scriptureId') || ''),
+      bookTitle: String(form.get('bookTitle') || ''),
+      bookSubtitle: String(form.get('bookSubtitle') || ''),
+      bookDescription: String(form.get('bookDescription') || description),
+      bookCategory: String(form.get('bookCategory') || ''),
+      bookTradition: String(form.get('bookTradition') || ''),
+      bookYuga: String(form.get('bookYuga') || ''),
+      bookAuthor: String(form.get('bookAuthor') || ''),
+      bookCoverImage: String(form.get('bookCoverImage') || ''),
+    });
+
+    const id = crypto.randomUUID();
+    const kvKey = `pdf:${id}`;
+    const contentType =
+      fileObj.type || (fileObj.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
+
+    const buffer = await fileObj.arrayBuffer();
+    await env.KV.put(kvKey, buffer, {
+      metadata: {
+        contentType,
+        fileName: fileObj.name,
+        size: fileObj.size,
+      },
+    });
+
+    const fileUrl = `${url.origin}/api/media/${id}/file`;
+    await env.DB.prepare(
+      `INSERT INTO media (id, title, description, file_url, file_type, file_name, order_index, scripture_id, storage_path)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        id,
+        title,
+        description,
+        fileUrl,
+        fileType,
+        fileObj.name || `${title}.pdf`,
+        Number.isFinite(orderIndex) ? orderIndex : 1,
+        resolvedScriptureId,
+        `kv:${kvKey}`
+      )
+      .run();
+
+    if (resolvedScriptureId) {
+      await env.DB.prepare("UPDATE scriptures SET updated_at = datetime('now') WHERE id = ?")
+        .bind(resolvedScriptureId)
+        .run();
+    }
+
+    return jsonResponse({ success: true, id, scriptureId: resolvedScriptureId, fileUrl });
+  }
+
+  // Public PDF/Media stream & CORS proxy: GET/HEAD /api/media/:id/file
+  const mediaFileMatch = path.match(/^\/api\/media\/([^/]+)\/file$/);
+  if (mediaFileMatch && (method === 'GET' || method === 'HEAD')) {
+    const id = decodeURIComponent(mediaFileMatch[1]);
+    const row = await env.DB.prepare(
+      'SELECT id, file_url, file_type, file_name, storage_path FROM media WHERE id = ?'
+    )
+      .bind(id)
+      .first<{
+        id: string;
+        file_url: string;
+        file_type: string;
+        file_name: string;
+        storage_path: string | null;
+      }>();
+
+    if (!row) return errorResponse('Media file not found', 404);
+
+    if (row.storage_path?.startsWith('kv:')) {
+      const kvKey = row.storage_path.slice(3);
+      const kvEntry = await env.KV.getWithMetadata<{ contentType?: string; fileName?: string }>(
+        kvKey,
+        'arrayBuffer'
+      );
+      if (!kvEntry?.value) return errorResponse('Stored file binary not found', 404);
+
+      const totalSize = (kvEntry.value as ArrayBuffer).byteLength;
+      const contentType =
+        kvEntry.metadata?.contentType ||
+        (row.file_type === 'pdf' ? 'application/pdf' : 'application/octet-stream');
+      const safeFileName = (kvEntry.metadata?.fileName || row.file_name || 'book.pdf').replace(/"/g, '');
+      const baseHeaders: Record<string, string> = {
+        ...CORS_HEADERS,
+        'Content-Type': contentType,
+        'Content-Disposition': `inline; filename="${safeFileName}"`,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'public, max-age=86400',
+      };
+
+      const rangeHeader = request.headers.get('Range');
+      if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+        const [startStr, endStr] = rangeHeader.replace('bytes=', '').split('-');
+        const start = startStr ? Math.max(0, Number(startStr)) : 0;
+        const end = endStr ? Math.min(totalSize - 1, Number(endStr)) : totalSize - 1;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= totalSize) {
+          return new Response(null, {
+            status: 416,
+            headers: { ...baseHeaders, 'Content-Range': `bytes */${totalSize}` },
+          });
+        }
+        const chunk = (kvEntry.value as ArrayBuffer).slice(start, end + 1);
+        return new Response(method === 'HEAD' ? null : chunk, {
+          status: 206,
+          headers: {
+            ...baseHeaders,
+            'Content-Length': String(end - start + 1),
+            'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+          },
+        });
+      }
+
+      return new Response(method === 'HEAD' ? null : (kvEntry.value as ArrayBuffer), {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'Content-Length': String(totalSize),
+        },
+      });
+    }
+
+    // Proxy external/Firebase URLs with permissive CORS headers for in-app Book PDF reading
+    if (row.file_url && !row.file_url.endsWith(`/api/media/${id}/file`)) {
+      const upstream = await fetch(row.file_url, {
+        method,
+        headers: request.headers.get('Range') ? { Range: request.headers.get('Range')! } : undefined,
+      });
+      const proxyHeaders = new Headers(upstream.headers);
+      for (const [k, v] of Object.entries(CORS_HEADERS)) {
+        proxyHeaders.set(k, v);
+      }
+      if (row.file_type === 'pdf' && !proxyHeaders.get('Content-Type')?.includes('pdf')) {
+        proxyHeaders.set('Content-Type', 'application/pdf');
+      }
+      proxyHeaders.set(
+        'Content-Disposition',
+        `inline; filename="${(row.file_name || 'book.pdf').replace(/"/g, '')}"`
+      );
+      return new Response(method === 'HEAD' ? null : upstream.body, {
+        status: upstream.status,
+        headers: proxyHeaders,
+      });
+    }
+
+    return errorResponse('Invalid media source', 404);
   }
 
   const mediaMatch = path.match(/^\/api\/media\/([^/]+)$/);
@@ -525,7 +779,18 @@ export async function handleContentRoute(
       return jsonResponse({ success: true });
     }
     if (method === 'DELETE') {
+      const existing = await env.DB.prepare('SELECT storage_path, scripture_id FROM media WHERE id = ?')
+        .bind(id)
+        .first<{ storage_path: string | null; scripture_id: string | null }>();
+      if (existing?.storage_path?.startsWith('kv:')) {
+        await env.KV.delete(existing.storage_path.slice(3));
+      }
       await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
+      if (existing?.scripture_id) {
+        await env.DB.prepare("UPDATE scriptures SET updated_at = datetime('now') WHERE id = ?")
+          .bind(existing.scripture_id)
+          .run();
+      }
       return jsonResponse({ success: true });
     }
   }

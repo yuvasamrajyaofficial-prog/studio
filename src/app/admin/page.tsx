@@ -14,8 +14,8 @@ import { motion } from 'framer-motion';
 import { toast } from "sonner";
 
 // Media and Storage actions
-import { getMediaItems, createMediaItem, updateMediaItem, deleteMediaItem, type MediaItem } from "@/lib/firebase/media";
-import { uploadMediaFile, deleteFile } from "@/lib/firebase/storage";
+import { getMediaItems, createMediaItem, uploadBookMediaFile, updateMediaItem, deleteMediaItem, type MediaItem } from "@/lib/firebase/media";
+import { deleteFile } from "@/lib/firebase/storage";
 
 // Content Management Components
 import { ScriptureForm } from "@/components/admin/scripture-form";
@@ -579,22 +579,14 @@ function MediaManagementTab() {
 
     setUploading(true);
     try {
-      toast.info('Uploading file to storage, please wait...');
-      const fileUrl = await uploadMediaFile(file);
-      
-      const decodedUrl = decodeURIComponent(fileUrl);
-      const parts = decodedUrl.split('/o/');
-      const storagePath = parts.length > 1 ? parts[1].split('?')[0] : `media-vault/${Date.now()}-${file.name.replace(/\s+/g, '_')}`;
-
-      await createMediaItem({
+      toast.info('Uploading file to Cloudflare, please wait...');
+      await uploadBookMediaFile({
+        file,
         title,
         description,
-        fileUrl,
-        storagePath,
         fileType: type,
-        fileName: file.name,
         orderIndex: Number(orderIndex),
-        scriptureId: scriptureId || undefined
+        scriptureId: scriptureId || undefined,
       });
 
       toast.success('Media file uploaded successfully!');
@@ -608,9 +600,9 @@ function MediaManagementTab() {
       if (fileInput) fileInput.value = '';
 
       loadMediaItems();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Upload error:', err);
-      toast.error('Failed to upload media item.');
+      toast.error(err?.message || 'Failed to upload media item.');
     } finally {
       setUploading(false);
     }
@@ -622,17 +614,14 @@ function MediaManagementTab() {
     try {
       await deleteMediaItem(itemId);
       
-      let pathToDelete = storagePath;
-      if (!pathToDelete) {
+      if (storagePath && !storagePath.startsWith('kv:')) {
+        await deleteFile(storagePath).catch(() => undefined);
+      } else if (!storagePath && fileUrl.includes('/o/')) {
         const decodedUrl = decodeURIComponent(fileUrl);
         const parts = decodedUrl.split('/o/');
         if (parts.length > 1) {
-          pathToDelete = parts[1].split('?')[0];
+          await deleteFile(parts[1].split('?')[0]).catch(() => undefined);
         }
-      }
-      
-      if (pathToDelete) {
-        await deleteFile(pathToDelete);
       }
       
       toast.success('Media artifact deleted.');

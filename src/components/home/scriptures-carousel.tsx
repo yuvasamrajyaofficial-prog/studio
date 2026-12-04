@@ -17,7 +17,7 @@ export function ScripturesCarousel() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await getScriptures();
+        const data = await getScriptures({ availableOnly: true });
         setScriptures(data.slice(0, 8)); // Limit to 8
       } catch (error) {
         console.error('Failed to load scriptures:', error);

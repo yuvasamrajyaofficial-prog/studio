@@ -11,8 +11,16 @@ export interface D1Database {
 }
 
 export interface KVNamespace {
-  get(key: string, type?: 'text' | 'json'): Promise<any>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  get(key: string, type?: 'text' | 'json' | 'arrayBuffer'): Promise<any>;
+  getWithMetadata<M = Record<string, unknown>>(
+    key: string,
+    type?: 'text' | 'json' | 'arrayBuffer'
+  ): Promise<{ value: any; metadata: M | null }>;
+  put(
+    key: string,
+    value: string | ArrayBuffer | ArrayBufferView | ReadableStream,
+    options?: { expirationTtl?: number; metadata?: Record<string, unknown> }
+  ): Promise<void>;
   delete(key: string): Promise<void>;
 }
 

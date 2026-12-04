@@ -152,13 +152,21 @@ export async function verifyFirebaseToken(request: Request, env: Env): Promise<A
   };
 }
 
+export function isConfiguredAdminEmail(email: string | undefined, env: Env): boolean {
+  if (!email || !env.ADMIN_EMAIL) return false;
+  const target = email.trim().toLowerCase();
+  return env.ADMIN_EMAIL.split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(target);
+}
+
 export async function isUserAdmin(uid: string, email: string, env: Env): Promise<boolean> {
-  if (email && env.ADMIN_EMAIL && email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) {
+  if (isConfiguredAdminEmail(email, env)) {
     return true;
   }
   const row = await env.DB.prepare('SELECT role, is_admin FROM users WHERE uid = ?')
     .bind(uid)
-    .first<{ role: string; is_admin: number }>();
-  if (!row) return false;
-  return row.role === 'admin' || row.is_admin === 1;
+    .first<{ role?: string; is_admin?: number }>();
+  return row?.role === 'admin' || row?.is_admin === 1;
 }

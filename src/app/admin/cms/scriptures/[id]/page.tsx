@@ -21,15 +21,16 @@ import {
 import { Scripture, Chapter } from '@/types/scripture';
 import Link from 'next/link';
 
-// Firebase media & storage imports
+// Cloudflare media & legacy storage cleanup
 import { 
   getMediaItemsByScripture, 
-  createMediaItem, 
+  createMediaItem,
+  uploadBookMediaFile,
   updateMediaItem, 
   deleteMediaItem, 
   type MediaItem 
 } from '@/lib/firebase/media';
-import { uploadMediaFile, deleteFile } from '@/lib/firebase/storage';
+import { deleteFile } from '@/lib/firebase/storage';
 import { FileText, Eye, Download } from 'lucide-react';
 
 export default function ScriptureEditorPage() {
@@ -55,6 +56,7 @@ export default function ScriptureEditorPage() {
   const [mediaType, setMediaType] = useState<'image' | 'video' | 'pdf'>('pdf');
   const [mediaOrderIndex, setMediaOrderIndex] = useState(1);
   const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaExternalUrl, setMediaExternalUrl] = useState('');
   const [mediaUploading, setMediaUploading] = useState(false);
   const [loadingMedia, setLoadingMedia] = useState(false);
 
@@ -113,8 +115,8 @@ export default function ScriptureEditorPage() {
   const handleMediaUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!params.id) return;
-    if (!mediaFile) {
-      toast({ title: "Validation Error", description: "Please choose a file to upload.", variant: "destructive" });
+    if (!mediaFile && !mediaExternalUrl.trim()) {
+      toast({ title: "Validation Error", description: "Please choose a PDF/media file or paste a URL.", variant: "destructive" });
       return;
     }
     if (!mediaTitle.trim()) {
@@ -124,31 +126,37 @@ export default function ScriptureEditorPage() {
 
     setMediaUploading(true);
     try {
-      toast({ title: "Uploading File", description: "Storage upload in progress..." });
-      const fileUrl = await uploadMediaFile(mediaFile);
-      
-      const decodedUrl = decodeURIComponent(fileUrl);
-      const parts = decodedUrl.split('/o/');
-      const storagePath = parts.length > 1 ? parts[1].split('?')[0] : `media-vault/${Date.now()}-${mediaFile.name.replace(/\s+/g, '_')}`;
+      toast({ title: "Uploading Book PDF", description: "Saving to Cloudflare..." });
+      if (mediaFile) {
+        await uploadBookMediaFile({
+          file: mediaFile,
+          title: mediaTitle.trim(),
+          description: mediaDescription.trim(),
+          fileType: mediaType,
+          orderIndex: Number(mediaOrderIndex),
+          scriptureId: params.id as string,
+        });
+      } else {
+        const cleanUrl = mediaExternalUrl.trim();
+        await createMediaItem({
+          title: mediaTitle.trim(),
+          description: mediaDescription.trim(),
+          fileUrl: cleanUrl,
+          fileType: mediaType,
+          fileName: cleanUrl.split('/').pop() || `${mediaTitle.trim()}.pdf`,
+          orderIndex: Number(mediaOrderIndex),
+          scriptureId: params.id as string,
+        });
+      }
 
-      await createMediaItem({
-        title: mediaTitle,
-        description: mediaDescription,
-        fileUrl,
-        storagePath,
-        fileType: mediaType,
-        fileName: mediaFile.name,
-        orderIndex: Number(mediaOrderIndex),
-        scriptureId: params.id as string
-      });
-
-      toast({ title: "Upload Success", description: "File uploaded successfully." });
+      toast({ title: "Upload Success", description: "Book PDF attached and live for all readers." });
       
       // Reset Media Form
       setMediaTitle('');
       setMediaDescription('');
       setMediaType('pdf');
       setMediaFile(null);
+      setMediaExternalUrl('');
       
       const fileInput = document.getElementById('scripture-pdf-input') as HTMLInputElement;
       if (fileInput) fileInput.value = '';
@@ -160,9 +168,9 @@ export default function ScriptureEditorPage() {
         const nextOrder = Math.max(...updatedMedia.map(item => item.orderIndex || 0)) + 1;
         setMediaOrderIndex(nextOrder);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Upload error:', err);
-      toast({ title: "Upload Failed", description: "Failed to upload file to storage.", variant: "destructive" });
+      toast({ title: "Upload Failed", description: err?.message || "Failed to upload file.", variant: "destructive" });
     } finally {
       setMediaUploading(false);
     }
@@ -174,17 +182,14 @@ export default function ScriptureEditorPage() {
     try {
       await deleteMediaItem(itemId);
       
-      let pathToDelete = storagePath;
-      if (!pathToDelete) {
+      if (storagePath && !storagePath.startsWith('kv:')) {
+        await deleteFile(storagePath).catch(() => undefined);
+      } else if (!storagePath && fileUrl.includes('/o/')) {
         const decodedUrl = decodeURIComponent(fileUrl);
         const parts = decodedUrl.split('/o/');
         if (parts.length > 1) {
-          pathToDelete = parts[1].split('?')[0];
+          await deleteFile(parts[1].split('?')[0]).catch(() => undefined);
         }
-      }
-      
-      if (pathToDelete) {
-        await deleteFile(pathToDelete);
       }
       
       toast({ title: "Deleted", description: "Attachment deleted." });
@@ -472,20 +477,30 @@ export default function ScriptureEditorPage() {
                 </div>
 
                 <div className="space-y-2 pt-2">
-                  <Label className="block">Choose File</Label>
+                  <Label className="block">Choose PDF / Media File (up to 24 MB)</Label>
                   <Input
                     id="scripture-pdf-input"
                     type="file"
                     onChange={handleMediaFileChange}
                     accept="application/pdf,image/*,video/*"
                     className="cursor-pointer file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-purple-600/20 file:text-purple-400 hover:file:bg-purple-600/30"
-                    required
                   />
                   {mediaFile && (
                     <p className="text-xs text-muted-foreground font-mono mt-1">
                       Size: {(mediaFile.size / (1024 * 1024)).toFixed(2)} MB
                     </p>
                   )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="block text-xs text-muted-foreground">Or paste external PDF URL (for files &gt; 24 MB)</Label>
+                  <Input
+                    type="url"
+                    value={mediaExternalUrl}
+                    onChange={(e) => setMediaExternalUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="bg-muted/20 border-border/50"
+                  />
                 </div>
 
                 <Button

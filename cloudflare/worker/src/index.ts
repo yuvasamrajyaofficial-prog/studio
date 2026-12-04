@@ -24,8 +24,11 @@ export default {
     );
 
     try {
-      if (path === '/' && request.method === 'GET') {
+      if (path === '/' && (request.method === 'GET' || request.method === 'HEAD')) {
         const dbCheck = await env.DB.prepare('SELECT 1 as ok').first<{ ok: number }>();
+        if (request.method === 'HEAD') {
+          return new Response(null, { status: 200, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
+        }
         return jsonResponse({
           service: 'malola-api',
           status: 'ok',
@@ -43,8 +46,11 @@ export default {
         });
       }
 
-      if (path === '/api/health' && request.method === 'GET') {
+      if (path === '/api/health' && (request.method === 'GET' || request.method === 'HEAD')) {
         const dbCheck = await env.DB.prepare('SELECT 1 as ok').first<{ ok: number }>();
+        if (request.method === 'HEAD') {
+          return new Response(null, { status: 200, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } });
+        }
         return jsonResponse({
           status: 'ok',
           service: 'malola-api',

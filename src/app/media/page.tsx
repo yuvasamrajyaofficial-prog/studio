@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from "next/link";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
@@ -294,11 +295,19 @@ export default function MediaLibraryPage() {
                         File: {activeMedia.fileName}
                       </p>
                       <div className="flex gap-4 w-full">
-                        <Button asChild className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
-                          <a href={activeMedia.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2">
-                            <Eye className="w-4 h-4" /> Open Reader
-                          </a>
-                        </Button>
+                        {activeMedia.scriptureId ? (
+                          <Button asChild className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
+                            <Link href={`/scriptures/${activeMedia.scriptureId}`} className="flex items-center justify-center gap-2">
+                              <BookOpen className="w-4 h-4" /> Open as Book
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button asChild className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
+                            <a href={activeMedia.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2">
+                              <Eye className="w-4 h-4" /> Open PDF
+                            </a>
+                          </Button>
+                        )}
                         <Button asChild variant="outline" className="flex-1 border-primary/20 text-foreground">
                           <a href={activeMedia.fileUrl} download className="flex items-center justify-center gap-2">
                             <Download className="w-4 h-4" /> Download PDF

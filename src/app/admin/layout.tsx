@@ -13,6 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { AdminHeader } from './components/admin-header';
 import { useAuth } from '@/contexts/auth-context';
+import { ADMIN_EMAILS } from '@/lib/admin-config';
 
 const ADMIN_NAV = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
@@ -31,7 +32,7 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const { user, userProfile, loading } = useAuth();
+  const { user, userProfile, loading, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -45,7 +46,7 @@ export default function AdminLayout({
     user &&
       (userProfile?.role === 'admin' ||
         userProfile?.isAdmin ||
-        user.email?.toLowerCase() === 'ph293815@gmail.com')
+        (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())))
   );
 
   if (!isAdmin) {
@@ -102,7 +103,11 @@ export default function AdminLayout({
           </ScrollArea>
 
           <div className="p-4 border-t border-border/50">
-            <Button variant="ghost" className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10">
+            <Button
+              variant="ghost"
+              onClick={() => signOut()}
+              className="w-full justify-start text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            >
               <LogOut className="w-5 h-5 mr-3" />
               Sign Out
             </Button>

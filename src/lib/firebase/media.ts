@@ -11,6 +11,31 @@ export interface MediaItem {
   scriptureId?: string;
   storagePath?: string;
   uploadedAt?: any;
+  bookTitle?: string;
+  bookSubtitle?: string;
+  bookDescription?: string;
+  bookCategory?: string;
+  bookTradition?: string;
+  bookYuga?: string;
+  bookAuthor?: string;
+  bookCoverImage?: string;
+}
+
+export interface UploadBookMediaInput {
+  file: File;
+  title: string;
+  description?: string;
+  fileType?: 'pdf' | 'image' | 'video';
+  orderIndex?: number;
+  scriptureId?: string;
+  bookTitle?: string;
+  bookSubtitle?: string;
+  bookDescription?: string;
+  bookCategory?: string;
+  bookTradition?: string;
+  bookYuga?: string;
+  bookAuthor?: string;
+  bookCoverImage?: string;
 }
 
 /**
@@ -42,15 +67,51 @@ export async function getMediaItemsByScripture(scriptureId: string): Promise<Med
 }
 
 /**
- * Create a new media entry in Cloudflare D1
+ * Upload a PDF or media binary directly to Cloudflare Worker (stored in KV + indexed in D1).
  */
-export async function createMediaItem(item: Omit<MediaItem, 'id' | 'uploadedAt'>): Promise<string> {
-  const res = await cfFetch<{ id: string }>('/api/media', {
+export async function uploadBookMediaFile(input: UploadBookMediaInput): Promise<{
+  id: string;
+  scriptureId?: string | null;
+  fileUrl: string;
+}> {
+  const form = new FormData();
+  form.append('file', input.file);
+  form.append('title', input.title);
+  if (input.description) form.append('description', input.description);
+  form.append('fileType', input.fileType || 'pdf');
+  form.append('orderIndex', String(input.orderIndex ?? 1));
+  if (input.scriptureId) form.append('scriptureId', input.scriptureId);
+  if (input.bookTitle) form.append('bookTitle', input.bookTitle);
+  if (input.bookSubtitle) form.append('bookSubtitle', input.bookSubtitle);
+  if (input.bookDescription) form.append('bookDescription', input.bookDescription);
+  if (input.bookCategory) form.append('bookCategory', input.bookCategory);
+  if (input.bookTradition) form.append('bookTradition', input.bookTradition);
+  if (input.bookYuga) form.append('bookYuga', input.bookYuga);
+  if (input.bookAuthor) form.append('bookAuthor', input.bookAuthor);
+  if (input.bookCoverImage) form.append('bookCoverImage', input.bookCoverImage);
+
+  return cfFetch<{ success: boolean; id: string; scriptureId?: string | null; fileUrl: string }>(
+    '/api/media/upload',
+    {
+      method: 'POST',
+      body: form,
+      requireAuth: true,
+    }
+  );
+}
+
+/**
+ * Create a new media entry in Cloudflare D1 (used for URL-linked books/media)
+ */
+export async function createMediaItem(
+  item: Omit<MediaItem, 'id' | 'uploadedAt'>
+): Promise<{ id: string; scriptureId?: string | null }> {
+  const res = await cfFetch<{ id: string; scriptureId?: string | null }>('/api/media', {
     method: 'POST',
     body: item,
     requireAuth: true,
   });
-  return res.id;
+  return res;
 }
 
 /**

@@ -1,9 +1,15 @@
 import { cfFetch } from '@/lib/cloudflare/client';
 import { Scripture, Chapter, Verse } from '@/types/scripture';
+import type { MediaItem } from '@/lib/firebase/media';
 
-export async function getScriptures(): Promise<Scripture[]> {
+export interface GetScripturesOptions {
+  availableOnly?: boolean;
+}
+
+export async function getScriptures(options: GetScripturesOptions = {}): Promise<Scripture[]> {
   try {
-    const res = await cfFetch<{ scriptures: Scripture[] }>('/api/scriptures');
+    const query = options.availableOnly ? '?available=1' : '';
+    const res = await cfFetch<{ scriptures: Scripture[] }>(`/api/scriptures${query}`);
     return res.scriptures || [];
   } catch (error) {
     console.error('Failed to fetch scriptures from Cloudflare:', error);
@@ -15,6 +21,30 @@ export async function getScriptureBySlug(slug: string): Promise<Scripture | null
   try {
     const res = await cfFetch<{ scripture: Scripture }>(`/api/scriptures/${encodeURIComponent(slug)}`);
     return res.scripture || null;
+  } catch {
+    return null;
+  }
+}
+
+export interface ScriptureBookPayload {
+  scripture: Scripture;
+  chapters: Chapter[];
+  verses: Verse[];
+  media: MediaItem[];
+}
+
+export async function getScriptureBookData(id: string): Promise<ScriptureBookPayload | null> {
+  try {
+    const res = await cfFetch<ScriptureBookPayload>(
+      `/api/scriptures/${encodeURIComponent(id)}?withContent=1`
+    );
+    if (!res?.scripture) return null;
+    return {
+      scripture: res.scripture,
+      chapters: res.chapters || [],
+      verses: res.verses || [],
+      media: res.media || [],
+    };
   } catch {
     return null;
   }

@@ -22,6 +22,8 @@ export interface Scripture {
   yuga?: string;
   verses?: number;
   totalChapters?: number;
+  pdfCount?: number;
+  isPublished?: boolean;
   createdAt?: any;
   updatedAt?: any;
 }

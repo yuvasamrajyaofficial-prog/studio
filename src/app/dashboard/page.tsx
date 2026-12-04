@@ -191,7 +191,7 @@ export default function DashboardPage() {
               
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer"
-                     onClick={() => router.push("/scriptures/bhagavad-gita/chapter/2")}>
+                     onClick={() => router.push("/scriptures/bhagavad-gita")}>
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <h3 className="font-semibold mb-1">Bhagavad Gita</h3>

@@ -90,10 +90,20 @@ export default function LoginPage() {
       router.push('/cosmos');
     } catch (error: any) {
       console.error('Google login error:', error);
-      
+
+      let description = 'Unable to sign in with Google. Please try again.';
+      if (error?.code === 'auth/unauthorized-domain') {
+        description =
+          'This domain is not authorized in Firebase Console -> Authentication -> Settings -> Authorized domains.';
+      } else if (error?.code === 'auth/popup-blocked') {
+        description = 'Popup was blocked by your browser. Please allow popups and try again.';
+      } else if (error?.code === 'auth/popup-closed-by-user') {
+        description = 'Sign-in popup was closed before completing login.';
+      }
+
       toast({
         title: 'Google Sign-In failed',
-        description: 'Unable to sign in with Google. Please try again.',
+        description,
         variant: 'destructive',
       });
     } finally {
