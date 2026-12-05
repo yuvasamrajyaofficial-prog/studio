@@ -22,6 +22,8 @@ export default function ScriptureLayout({
   const pathname = usePathname();
 
   const isMainPage = pathname === '/scriptures';
+  const isReadingMode =
+    pathname.includes('/chapter/') || pathname.startsWith('/scriptures/view');
 
   useEffect(() => {
     let active = true;
@@ -37,7 +39,7 @@ export default function ScriptureLayout({
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-background overflow-hidden">
@@ -45,8 +47,9 @@ export default function ScriptureLayout({
 
       <main
         className={cn(
-          'flex-1 flex overflow-hidden relative pb-16 md:pb-0 pt-16',
-          isMainPage ? 'h-screen' : 'min-h-screen'
+          'flex-1 flex overflow-hidden relative',
+          isReadingMode ? 'min-h-screen pt-0 pb-0' : 'pt-header pb-16 md:pb-0',
+          isMainPage ? 'md:h-screen' : 'min-h-screen'
         )}
       >
         {/* Sidebar shown only on main /scriptures bookshelf (hidden inside an open Book) */}

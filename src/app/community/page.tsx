@@ -37,7 +37,7 @@ export default function CommunityPage() {
     <div className="min-h-screen flex flex-col bg-background">
       <Header />
       
-      <main className="flex-1 pt-20 pb-12">
+      <main className="flex-1 pt-header pb-24 md:pb-12">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
             
@@ -94,8 +94,19 @@ export default function CommunityPage() {
                     <Loader2 className="w-8 h-8 animate-spin text-primary" />
                   </div>
                 ) : posts.length > 0 ? (
-                  posts.map(post => (
-                    <PostCard key={post.id} post={post} />
+                  posts.map((post) => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      onPostDeleted={(deletedId) =>
+                        setPosts((prev) => prev.filter((p) => p.id !== deletedId))
+                      }
+                      onPostUpdated={(updatedId, nextContent) =>
+                        setPosts((prev) =>
+                          prev.map((p) => (p.id === updatedId ? { ...p, content: nextContent } : p))
+                        )
+                      }
+                    />
                   ))
                 ) : (
                   <div className="text-center py-12 text-muted-foreground">

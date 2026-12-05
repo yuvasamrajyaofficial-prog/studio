@@ -1,13 +1,20 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useAIState } from "./ai-actions";
 import { SudharshanaChakraIcon } from "../icons/sudharshana-chakra";
 import { useAuth } from "@/contexts/auth-context";
 import { incrementUserStat } from "@/lib/firebase/firestore";
+import { shouldHideMobileChrome } from "@/lib/navigation/routes";
 
 export function AIChatBubble() {
+  const pathname = usePathname();
   const { setOpen } = useAIState();
   const { user } = useAuth();
+
+  if (shouldHideMobileChrome(pathname)) {
+    return null;
+  }
 
   const handleOpen = () => {
     setOpen(true);
@@ -18,11 +25,13 @@ export function AIChatBubble() {
 
   return (
     <button
+      type="button"
       onClick={handleOpen}
-      className="fixed bottom-20 right-4 md:bottom-8 md:right-8 w-12 h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center bg-gradient-to-r from-amber-500 to-orange-600 shadow-lg shadow-orange-500/30 z-50 transition-transform hover:scale-110 animate-pulse-slow"
-      title="Ask Lola AI"
+      aria-label="Open Lola Guide"
+      title="Ask Lola Guide"
+      className="fixed bottom-20 right-4 md:bottom-7 md:right-7 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center ai-chat-bubble border border-white/15 z-30 transition-transform duration-150 hover:scale-105 active:scale-95"
     >
-      <SudharshanaChakraIcon className="w-8 h-8 md:w-10 md:h-10 text-white animate-spin-slow" />
+      <SudharshanaChakraIcon className="w-6 h-6 md:w-7 md:h-7" />
     </button>
   );
 }

@@ -5,6 +5,7 @@ import type { Scripture } from "@/types/scripture";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { getScriptureHref } from "@/lib/navigation/routes";
 import { FileText, BookOpen } from "lucide-react";
 
 interface ScriptureTreeProps {
@@ -19,9 +20,9 @@ export function ScriptureTree({ scriptures, isLoading }: ScriptureTreeProps) {
 
   if (isLoading) {
     return (
-      <div className="space-y-3 p-3">
+      <div className="space-y-2.5 p-3">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="h-9 rounded-lg bg-muted/40 animate-pulse" />
+          <div key={i} className="h-9 rounded-lg bg-muted/50" />
         ))}
       </div>
     );
@@ -78,7 +79,7 @@ export function ScriptureTree({ scriptures, isLoading }: ScriptureTreeProps) {
                         : "text-muted-foreground hover:bg-primary/5 hover:text-primary hover:translate-x-1"
                     )}
                   >
-                    <Link href={`/scriptures/${scripture.id}`}>
+                    <Link href={getScriptureHref(scripture.id)}>
                       <span className="truncate pr-2">{titleText}</span>
                       {isPdf ? (
                         <FileText className="w-3.5 h-3.5 shrink-0 text-amber-500" />

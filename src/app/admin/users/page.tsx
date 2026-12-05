@@ -112,7 +112,7 @@ export default function UserManagement() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
             <Loader2 className="w-8 h-8 text-primary animate-spin" />
-            <p className="text-sm text-muted-foreground">Loading users from Firestore...</p>
+            <p className="text-sm text-muted-foreground">Loading seekers from Cloudflare D1...</p>
           </div>
         ) : (
           <Table>

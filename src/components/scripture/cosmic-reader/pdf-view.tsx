@@ -29,6 +29,8 @@ interface PdfViewProps {
   author?: string;
   paperTheme?: BookPaperTheme;
   onThemeChange?: (theme: BookPaperTheme) => void;
+  initialPage?: number;
+  onPageChange?: (page: number, totalPages: number) => void;
 }
 
 export function PdfView({
@@ -37,17 +39,26 @@ export function PdfView({
   author,
   paperTheme: controlledTheme,
   onThemeChange,
+  initialPage,
+  onPageChange,
 }: PdfViewProps) {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [scale, setScale] = useState(1.0);
-  const [isTwoPage, setIsTwoPage] = useState(true);
+  const [isTwoPage, setIsTwoPage] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setIsTwoPage(true);
+    }
+  }, []);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [internalTheme, setInternalTheme] = useState<BookPaperTheme>('cream');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [restoredInitial, setRestoredInitial] = useState(false);
 
   const theme = controlledTheme ?? internalTheme;
   const setTheme = (t: BookPaperTheme) => {
@@ -56,15 +67,26 @@ export function PdfView({
   };
 
   useEffect(() => {
-    setPageNumber(1);
-    setPageInput('1');
+    setPageNumber(initialPage && initialPage > 0 ? initialPage : 1);
+    setPageInput(String(initialPage && initialPage > 0 ? initialPage : 1));
+    setRestoredInitial(Boolean(initialPage && initialPage > 0));
     setIsLoading(true);
     setLoadError(null);
   }, [url]);
 
   useEffect(() => {
+    if (initialPage && initialPage > 0 && !restoredInitial && numPages) {
+      setPageNumber(Math.min(numPages, initialPage));
+      setRestoredInitial(true);
+    }
+  }, [initialPage, restoredInitial, numPages]);
+
+  useEffect(() => {
     setPageInput(String(pageNumber));
-  }, [pageNumber]);
+    if (numPages && numPages > 0) {
+      onPageChange?.(pageNumber, numPages);
+    }
+  }, [pageNumber, numPages]);
 
   const effectiveTwoPage = isTwoPage && (numPages || 1) > 1;
   const step = effectiveTwoPage ? 2 : 1;
@@ -93,6 +115,10 @@ export function PdfView({
 
   function onDocumentLoadSuccess({ numPages: total }: { numPages: number }) {
     setNumPages(total);
+    if (initialPage && initialPage > 0 && !restoredInitial) {
+      setPageNumber(Math.min(total, initialPage));
+      setRestoredInitial(true);
+    }
     setIsLoading(false);
     setLoadError(null);
   }

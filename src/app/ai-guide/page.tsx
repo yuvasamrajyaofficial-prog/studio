@@ -1,22 +1,26 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/auth-context';
 import { ChatSidebar } from './components/chat-sidebar';
 import { ChatMessages } from './components/chat-messages';
 import { ChatInput } from './components/chat-input';
-import { Menu } from 'lucide-react';
+import { Menu, Key, AlertTriangle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { 
-  loadUserChats, 
-  createChat, 
-  saveMessage, 
+import {
+  loadUserChats,
+  createChat,
+  saveMessage,
   saveMessageFeedback,
-  updateChatTitle, 
-  deleteChat as deleteFirestoreChat,
-  getChat
+  updateChatTitle,
+  deleteChat as deleteCloudChat,
+  getChat,
 } from '@/lib/ai/chat-storage';
+import { getAISettings } from '@/lib/ai/settings-storage';
+import { getSystemConfig } from '@/lib/admin/config-actions';
+import { incrementUserStat } from '@/lib/firebase/firestore';
 import { generateAIResponse, AIMessage } from '@/lib/ai/client';
 import { useToast } from '@/hooks/use-toast';
 import { buildSpiritualContext } from '@/lib/ai/spiritual-context';
@@ -33,60 +37,75 @@ export default function AIGuidePage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { toast } = useToast();
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeChat, setActiveChat] = useState<string | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
   const [input, setInput] = useState('');
-  
-  // Ref to keep track of current message for streaming
-  const currentMessageRef = useRef('');
+  const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
+  const [aiPaused, setAiPaused] = useState(false);
 
-  // Redirect if not authenticated
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
       router.push('/login');
-    } else {
-      loadChats();
+      return;
     }
+
+    let cancelled = false;
+    const initWorkspace = async () => {
+      setInitializing(true);
+      try {
+        const [loadedChats, aiSettings, sysConfig] = await Promise.all([
+          loadUserChats(user.uid),
+          getAISettings(user.uid),
+          getSystemConfig(),
+        ]);
+
+        if (cancelled) return;
+        setHasApiKey(Boolean(aiSettings?.apiKey));
+        setAiPaused(sysConfig.aiEnabled === false);
+
+        if (loadedChats.length > 0) {
+          setChats(loadedChats);
+          const first = loadedChats[0];
+          setActiveChat(first.id);
+          const full = await getChat(user.uid, first.id);
+          if (!cancelled && full) {
+            setMessages(full.messages || []);
+          }
+        } else {
+          const fresh = await createChat(user.uid, aiSettings?.provider || 'gemini');
+          if (!cancelled) {
+            setChats([fresh]);
+            setActiveChat(fresh.id);
+            setMessages([]);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to initialize AI Guide:', error);
+      } finally {
+        if (!cancelled) setInitializing(false);
+      }
+    };
+
+    initWorkspace();
+    return () => {
+      cancelled = true;
+    };
   }, [user, authLoading, router]);
 
-  // Auto-create new chat on mount if no chats exist
-  useEffect(() => {
-    if (user && chats.length === 0 && !activeChat && !isLoading) {
-      // Check if we've already tried to load chats
-      const checkAndCreate = async () => {
-        const loadedChats = await loadUserChats(user.uid);
-        if (loadedChats.length === 0) {
-          handleNewChat();
-        }
-      };
-      checkAndCreate();
-    }
-  }, [user]);
-
-  // Load chats from Firestore
-  const loadChats = async () => {
-    if (!user) return;
-    try {
-      const loadedChats = await loadUserChats(user.uid);
-      setChats(loadedChats);
-    } catch (error) {
-      console.error('Failed to load chats:', error);
-    }
-  };
-
-  // Create new chat
   const handleNewChat = async () => {
-    if (!user) return;
-    
+    if (!user || isLoading) return;
     try {
-      const newChat = await createChat(user.uid, 'gemini');
-      setChats([newChat, ...chats]);
+      const aiSettings = await getAISettings(user.uid);
+      const newChat = await createChat(user.uid, aiSettings?.provider || 'gemini');
+      setChats((prev) => [newChat, ...prev]);
       setActiveChat(newChat.id);
-      setMessages([]); // Clear messages
+      setMessages([]);
       setIsSidebarOpen(false);
     } catch (error) {
       console.error('Failed to create chat:', error);
@@ -98,142 +117,136 @@ export default function AIGuidePage() {
     }
   };
 
-  // Select chat
   const handleSelectChat = async (chatId: string) => {
-    if (!user) return;
-    
+    if (!user || isLoading) return;
     try {
-      // Optimistic update from list
+      setActiveChat(chatId);
       const chatFromList = chats.find((c) => c.id === chatId);
-      if (chatFromList) {
-        setActiveChat(chatId);
-        setMessages(chatFromList.messages || []);
-      }
-      
-      // Fetch full details (ensure latest messages)
+      setMessages(chatFromList?.messages || []);
       const fullChat = await getChat(user.uid, chatId);
       if (fullChat) {
         setMessages(fullChat.messages || []);
       }
-      
       setIsSidebarOpen(false);
     } catch (error) {
       console.error('Failed to load chat details:', error);
     }
   };
 
-  // Delete chat
   const handleDeleteChat = async (chatId: string) => {
-    if (!user) return;
-    
+    if (!user || isLoading) return;
     try {
-      await deleteFirestoreChat(user.uid, chatId);
-      setChats(chats.filter((c) => c.id !== chatId));
+      await deleteCloudChat(user.uid, chatId);
+      const remaining = chats.filter((c) => c.id !== chatId);
+      setChats(remaining);
       if (activeChat === chatId) {
-        setActiveChat(null);
-        setMessages([]);
+        if (remaining.length > 0) {
+          setActiveChat(remaining[0].id);
+          const full = await getChat(user.uid, remaining[0].id);
+          setMessages(full?.messages || []);
+        } else {
+          const fresh = await createChat(user.uid, 'gemini');
+          setChats([fresh]);
+          setActiveChat(fresh.id);
+          setMessages([]);
+        }
       }
     } catch (error) {
       console.error('Failed to delete chat:', error);
     }
   };
 
-  // Send message
   const handleSendMessage = async (content: string) => {
-    if (!user || !activeChat || !content.trim()) return;
+    if (!user || !activeChat || !content.trim() || isLoading) return;
 
+    const priorCount = messages.length;
     const userMessage = {
       id: `msg_${Date.now()}`,
       role: 'user',
-      content,
+      content: content.trim(),
       timestamp: new Date(),
     };
 
-    // Update UI immediately
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
     setIsLoading(true);
     setInput('');
 
+    const assistantMessageId = `msg_${Date.now() + 1}`;
+    let fullResponse = '';
+
     try {
-      // Save user message to Firestore
       await saveMessage(user.uid, activeChat, userMessage as any);
+      if (priorCount === 0) {
+        void incrementUserStat(user.uid, 'aiChatSessions', 1);
+      }
 
-      // Prepare for AI response
-      const assistantMessageId = `msg_${Date.now() + 1}`;
-      let fullResponse = '';
-      
-      // Add placeholder assistant message
-      setMessages(prev => [...prev, {
-        id: assistantMessageId,
-        role: 'assistant',
-        content: '',
-        timestamp: new Date(),
-        isStreaming: true
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: assistantMessageId,
+          role: 'assistant',
+          content: '',
+          timestamp: new Date(),
+          isStreaming: true,
+        },
+      ]);
 
-      // Get user profile for context
       const systemPrompt = await buildSpiritualContext(user.uid);
-
-      // Prepare messages for AI (include system prompt)
       const aiMessages: AIMessage[] = [
         { role: 'system', content: systemPrompt },
-        ...newMessages.map(m => ({
+        ...newMessages.map((m) => ({
           role: m.role as 'user' | 'assistant',
-          content: m.content
-        }))
+          content: m.content,
+        })),
       ];
 
-      // Stream response
       await generateAIResponse(user.uid, aiMessages, {
         onToken: (token) => {
           fullResponse += token;
-          setMessages(prev => prev.map(m => 
-            m.id === assistantMessageId 
-              ? { ...m, content: fullResponse }
-              : m
-          ));
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantMessageId ? { ...m, content: fullResponse } : m))
+          );
         },
         onComplete: async () => {
           setIsLoading(false);
-          setMessages(prev => prev.map(m => 
-            m.id === assistantMessageId 
-              ? { ...m, isStreaming: false }
-              : m
-          ));
+          setMessages((prev) =>
+            prev.map((m) => (m.id === assistantMessageId ? { ...m, isStreaming: false } : m))
+          );
 
-          // Save assistant message to Firestore
-          await saveMessage(user.uid, activeChat, {
-            id: assistantMessageId,
-            role: 'assistant',
-            content: fullResponse,
-            timestamp: new Date(),
-          });
+          if (fullResponse.trim()) {
+            await saveMessage(user.uid, activeChat, {
+              id: assistantMessageId,
+              role: 'assistant',
+              content: fullResponse,
+              timestamp: new Date(),
+            });
+          }
 
-          // Update chat title if it's the first message
-          if (messages.length === 0) {
-            await updateChatTitle(
-              user.uid,
-              activeChat,
-              content.slice(0, 50) + (content.length > 50 ? '...' : ''),
-              content.slice(0, 100) + (content.length > 100 ? '...' : '')
-            );
-            loadChats(); // Refresh list
+          if (priorCount === 0) {
+            const title = content.trim().slice(0, 50) + (content.trim().length > 50 ? '...' : '');
+            const preview = content.trim().slice(0, 100) + (content.trim().length > 100 ? '...' : '');
+            await updateChatTitle(user.uid, activeChat, title, preview);
+            const updatedChats = await loadUserChats(user.uid);
+            setChats(updatedChats);
           }
         },
         onError: (error) => {
           setIsLoading(false);
+          setMessages((prev) =>
+            prev.filter((m) => !(m.id === assistantMessageId && !fullResponse))
+          );
           toast({
-            title: 'Error',
+            title: 'AI Guide Error',
             description: error,
             variant: 'destructive',
           });
-        }
+        },
       });
-
     } catch (error) {
       console.error('Failed to send message:', error);
       setIsLoading(false);
+      setMessages((prev) => prev.filter((m) => !(m.id === assistantMessageId && !fullResponse)));
       toast({
         title: 'Error',
         description: 'Failed to send message',
@@ -242,7 +255,6 @@ export default function AIGuidePage() {
     }
   };
 
-  // Copy message
   const handleCopy = (content: string) => {
     navigator.clipboard.writeText(content);
     toast({
@@ -251,38 +263,23 @@ export default function AIGuidePage() {
     });
   };
 
-  // Regenerate response
   const handleRegenerate = async (messageId: string) => {
-    // Find the message index
-    const index = messages.findIndex(m => m.id === messageId);
-    if (index === -1) return;
-
-    // If it's a user message, we want to regenerate the response TO this message
-    // If it's an assistant message, we want to regenerate THIS message
-    
-    // For simplicity in this version, we'll just take the last user message and resend it
-    // A more robust implementation would slice the history
-    const lastUserMessage = [...messages].reverse().find(m => m.role === 'user');
+    const index = messages.findIndex((m) => m.id === messageId);
+    if (index === -1 || isLoading) return;
+    const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user');
     if (lastUserMessage) {
       handleSendMessage(lastUserMessage.content);
     }
   };
 
-  // Message feedback
   const handleFeedback = async (messageId: string, type: 'up' | 'down') => {
     if (!user || !activeChat) return;
-    
     try {
       await saveMessageFeedback(user.uid, activeChat, messageId, type);
-      
-      // Update local state to reflect feedback
-      setMessages(prev => prev.map(m => 
-        m.id === messageId ? { ...m, feedback: type } : m
-      ));
-      
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, feedback: type } : m)));
       toast({
         title: 'Feedback Saved',
-        description: `Your feedback has been recorded.`,
+        description: 'Your feedback has been recorded.',
       });
     } catch (error) {
       console.error('Failed to save feedback:', error);
@@ -294,13 +291,16 @@ export default function AIGuidePage() {
     }
   };
 
-  if (!user) {
-    return null; // Will redirect
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
-    <div className="h-[100dvh] flex bg-background overflow-hidden">
-      {/* Sidebar */}
+    <div className="h-[100dvh] flex bg-background overflow-hidden pt-[var(--safe-area-inset-top,env(safe-area-inset-top,0px))] pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))]">
       <ChatSidebar
         isOpen={isSidebarOpen}
         onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -311,10 +311,8 @@ export default function AIGuidePage() {
         onDeleteChat={handleDeleteChat}
       />
 
-      {/* Main Chat Area */}
       <div className="flex-1 flex flex-col h-[100dvh]">
-        {/* Mobile Header */}
-        <div className="lg:hidden flex items-center gap-3 p-4 border-b border-border/50 bg-card/80 backdrop-blur-xl">
+        <div className="lg:hidden flex items-center gap-3 p-4 border-b border-border bg-card">
           <Button
             variant="ghost"
             size="icon"
@@ -326,18 +324,41 @@ export default function AIGuidePage() {
           <h1 className="text-lg font-bold text-foreground">AI Spiritual Guide</h1>
         </div>
 
-        {/* Messages */}
+        {aiPaused && (
+          <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl bg-destructive/15 border border-destructive/30 text-sm flex items-center gap-2 text-destructive">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>AI Spiritual Guide is currently paused by an administrator.</span>
+          </div>
+        )}
+
+        {!initializing && hasApiKey === false && !aiPaused && (
+          <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-amber-200">
+              <Key className="w-4 h-4 text-amber-400 shrink-0" />
+              Add your Gemini, OpenAI, or Claude API key to begin conversing with the AI Spiritual Guide.
+            </span>
+            <Button asChild size="sm" variant="outline" className="shrink-0">
+              <Link href="/settings/ai">Configure Key</Link>
+            </Button>
+          </div>
+        )}
+
         <div className="flex-1 overflow-hidden flex flex-col">
-          <ChatMessages
-            messages={messages}
-            isLoading={isLoading}
-            onCopy={handleCopy}
-            onRegenerate={handleRegenerate}
-            onFeedback={handleFeedback}
-          />
+          {initializing ? (
+            <div className="flex-1 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            </div>
+          ) : (
+            <ChatMessages
+              messages={messages}
+              isLoading={isLoading}
+              onCopy={handleCopy}
+              onRegenerate={handleRegenerate}
+              onFeedback={handleFeedback}
+            />
+          )}
         </div>
 
-        {/* Input */}
         <ChatInput
           value={input}
           onChange={setInput}
@@ -349,7 +370,7 @@ export default function AIGuidePage() {
             }
           }}
           isLoading={isLoading}
-          disabled={!activeChat}
+          disabled={!activeChat || aiPaused}
         />
       </div>
     </div>

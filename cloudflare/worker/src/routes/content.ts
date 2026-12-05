@@ -365,6 +365,42 @@ export async function handleContentRoute(
     return jsonResponse({ success: true, id });
   }
 
+  const singlePostMatch = path.match(/^\/api\/posts\/([^/]+)$/);
+  if (singlePostMatch) {
+    if (!authUser) return errorResponse('Unauthorized', 401);
+    const postId = decodeURIComponent(singlePostMatch[1]);
+    const existing = await env.DB.prepare('SELECT author_id FROM posts WHERE id = ?')
+      .bind(postId)
+      .first<{ author_id: string }>();
+    if (!existing) return errorResponse('Post not found', 404);
+    const canModify =
+      existing.author_id === authUser.uid || (await isUserAdmin(authUser.uid, authUser.email, env));
+    if (!canModify) return errorResponse('Forbidden', 403);
+
+    if (method === 'PATCH') {
+      const body = await readJsonBody<{ content?: string; tags?: string[] }>(request);
+      if (!body) return errorResponse('Invalid JSON', 400);
+      await env.DB.prepare(
+        `UPDATE posts SET
+           content = COALESCE(?, content),
+           tags_json = COALESCE(?, tags_json),
+           updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(body.content ?? null, body.tags ? JSON.stringify(body.tags) : null, postId)
+        .run();
+      return jsonResponse({ success: true });
+    }
+
+    if (method === 'DELETE') {
+      await env.DB.prepare("DELETE FROM comments WHERE content_id = ? AND content_type = 'post'")
+        .bind(postId)
+        .run();
+      await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
+      return jsonResponse({ success: true });
+    }
+  }
+
   const postLikeMatch = path.match(/^\/api\/posts\/([^/]+)\/like$/);
   if (postLikeMatch) {
     if (!authUser) return errorResponse('Unauthorized', 401);
@@ -438,6 +474,29 @@ export async function handleContentRoute(
         .run();
     }
     return jsonResponse({ success: true, id });
+  }
+
+  const singleCommentMatch = path.match(/^\/api\/comments\/([^/]+)$/);
+  if (singleCommentMatch && method === 'DELETE') {
+    if (!authUser) return errorResponse('Unauthorized', 401);
+    const commentId = decodeURIComponent(singleCommentMatch[1]);
+    const existing = await env.DB.prepare(
+      'SELECT author_id, content_id, content_type FROM comments WHERE id = ?'
+    )
+      .bind(commentId)
+      .first<{ author_id: string; content_id: string; content_type: string }>();
+    if (!existing) return errorResponse('Comment not found', 404);
+    const canDelete =
+      existing.author_id === authUser.uid || (await isUserAdmin(authUser.uid, authUser.email, env));
+    if (!canDelete) return errorResponse('Forbidden', 403);
+
+    await env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(commentId).run();
+    if (existing.content_type === 'post') {
+      await env.DB.prepare('UPDATE posts SET comments_count = MAX(0, comments_count - 1) WHERE id = ?')
+        .bind(existing.content_id)
+        .run();
+    }
+    return jsonResponse({ success: true });
   }
 
   if (path === '/api/reports' && method === 'GET') {

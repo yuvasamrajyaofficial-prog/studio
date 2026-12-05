@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
@@ -14,12 +15,24 @@ import {
   Volume2,
   Loader2,
   Pause,
+  Bookmark,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ShareButton } from '@/components/social/share-button';
 import { PdfView, type BookPaperTheme } from '@/components/scripture/cosmic-reader/pdf-view';
 import { getCloudflareApiBase } from '@/lib/cloudflare/client';
-import { generateVerseAudioAction } from '@/app/actions';
+import { useAuth } from '@/contexts/auth-context';
+import {
+  createBookmark,
+  deleteBookmark,
+  getBookmarks,
+  getScriptureProgress,
+  saveReadingProgress,
+  type BookmarkItem,
+} from '@/lib/cloudflare/progress';
+import { toast } from 'sonner';
+import { generateVerseAudioAction } from '@/lib/ai/ai-actions';
 import type { MediaItem } from '@/lib/firebase/media';
 import { cn } from '@/lib/utils';
 
@@ -126,6 +139,7 @@ export function BookReader({
   mediaItems,
   initialChapterId,
 }: BookReaderProps) {
+  const { user } = useAuth();
   const pdfBooks = useMemo(
     () => mediaItems.filter((m) => m.fileType === 'pdf' || m.fileName?.toLowerCase().endsWith('.pdf')),
     [mediaItems]
@@ -142,6 +156,12 @@ export function BookReader({
   const [fontSize, setFontSize] = useState(17);
   const [lang, setLang] = useState<'en' | 'hi' | 'kn'>('en');
   const [showToc, setShowToc] = useState(false);
+  const [showBookmarks, setShowBookmarks] = useState(false);
+  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
+  const [savedPdfPage, setSavedPdfPage] = useState<number | undefined>(undefined);
+  const [pdfCurrentPage, setPdfCurrentPage] = useState(1);
+  const [pdfTotalPages, setPdfTotalPages] = useState(1);
+  const sessionStartRef = useRef(Date.now());
 
   // Build book pages cleanly from chapters & verses (2 verses per physical page)
   const bookPages = useMemo<BookPageItem[]>(() => {
@@ -197,11 +217,114 @@ export function BookReader({
   }, [initialChapterId, chapters, bookPages]);
 
   const [pageCursor, setPageCursor] = useState(initialSpreadIndex);
-  const [twoPageSpread, setTwoPageSpread] = useState(true);
+  const [twoPageSpread, setTwoPageSpread] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      setTwoPageSpread(true);
+    }
+  }, []);
 
   useEffect(() => {
     setPageCursor(initialSpreadIndex);
   }, [initialSpreadIndex]);
+
+  // Apply saved local typography preference & fetch D1 reading progress + bookmarks
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('malola_reading_prefs');
+        if (raw) {
+          const prefs = JSON.parse(raw);
+          const map: Record<string, number> = { small: 15, medium: 17, large: 20, xlarge: 23 };
+          if (prefs.fontSize && map[prefs.fontSize]) setFontSize(map[prefs.fontSize]);
+        }
+      } catch {}
+    }
+
+    if (!user) return;
+    let cancelled = false;
+    Promise.all([getScriptureProgress(scripture.id), getBookmarks(scripture.id)]).then(
+      ([progress, bms]) => {
+        if (cancelled) return;
+        setBookmarks(bms);
+        if (progress && progress.currentPage > 1) {
+          if (hasPdf && (!progress.chapterId || editionMode === 'pdf')) {
+            setSavedPdfPage(progress.currentPage);
+            setPdfCurrentPage(progress.currentPage);
+          } else if (!initialChapterId && bookPages.length > 0) {
+            const targetIdx = Math.min(bookPages.length - 1, progress.currentPage - 1);
+            setPageCursor(targetIdx % 2 === 1 ? targetIdx - 1 : targetIdx);
+          }
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, scripture.id]);
+
+  // Debounced auto-save progress to Cloudflare D1
+  useEffect(() => {
+    if (!user) return;
+    const currentPage = editionMode === 'pdf' ? pdfCurrentPage : pageCursor + 1;
+    const totalPages = editionMode === 'pdf' ? Math.max(1, pdfTotalPages) : Math.max(1, bookPages.length);
+    if (currentPage < 1 || totalPages < 1) return;
+
+    const timer = setTimeout(() => {
+      const elapsedMins = Math.floor((Date.now() - sessionStartRef.current) / 60_000);
+      if (elapsedMins > 0) sessionStartRef.current = Date.now();
+      void saveReadingProgress({
+        scriptureId: scripture.id,
+        mediaId: editionMode === 'pdf' ? pdfBooks[activePdfIndex]?.id : undefined,
+        currentPage,
+        totalPages,
+        deltaMinutes: elapsedMins > 0 ? elapsedMins : undefined,
+      }).catch(() => {});
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [user, scripture.id, editionMode, pdfCurrentPage, pdfTotalPages, pageCursor, bookPages.length, activePdfIndex, pdfBooks]);
+
+  const handleBookmarkCurrentPage = async () => {
+    if (!user) {
+      toast.info('Sign in to save page bookmarks across devices');
+      return;
+    }
+    const currentPage = editionMode === 'pdf' ? pdfCurrentPage : pageCursor + 1;
+    const label = `${bookTitle} • p.${currentPage}`;
+    try {
+      const id = await createBookmark({
+        scriptureId: scripture.id,
+        pageNumber: currentPage,
+        label,
+      });
+      setBookmarks((prev) => [
+        {
+          id,
+          scriptureId: scripture.id,
+          pageNumber: currentPage,
+          label,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      toast.success(`Bookmarked Page ${currentPage}`);
+    } catch {
+      toast.error('Failed to save bookmark');
+    }
+  };
+
+  const handleRemoveBookmark = async (id: string) => {
+    try {
+      await deleteBookmark(id);
+      setBookmarks((prev) => prev.filter((b) => b.id !== id));
+      toast.success('Bookmark removed');
+    } catch {
+      toast.error('Could not remove bookmark');
+    }
+  };
 
   const step = twoPageSpread && bookPages.length > 1 ? 2 : 1;
 
@@ -322,10 +445,19 @@ export function BookReader({
     </div>
   );
 
+  const pathname = usePathname();
+  const standaloneReader =
+    Boolean(pathname?.startsWith('/scriptures/view') || pathname?.includes('/chapter/'));
+
   return (
     <div className={cn('min-h-screen flex flex-col transition-colors duration-300', stageSurface)}>
       {/* Top Book Navigation Bar */}
-      <div className="bg-background/90 backdrop-blur-md border-b border-border/60 sticky top-16 z-30">
+      <div
+        className={cn(
+          'bg-background/95 backdrop-blur-md border-b border-border/60 sticky z-30',
+          standaloneReader ? 'top-0 pt-safe' : 'top-16'
+        )}
+      >
         <div className="container mx-auto px-4 py-3 max-w-7xl flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Button variant="ghost" size="sm" asChild>
@@ -395,6 +527,28 @@ export function BookReader({
               </Button>
             )}
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleBookmarkCurrentPage}
+              className="h-8 text-xs gap-1.5"
+              title="Bookmark current page"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-primary" />
+              Bookmark Page
+            </Button>
+
+            {bookmarks.length > 0 && (
+              <Button
+                variant={showBookmarks ? 'default' : 'ghost'}
+                size="sm"
+                onClick={() => setShowBookmarks((v) => !v)}
+                className="h-8 text-xs"
+              >
+                Saved ({bookmarks.length})
+              </Button>
+            )}
+
             <ShareButton
               title={bookTitle}
               text={`Read ${bookTitle} on MALOLA`}
@@ -431,7 +585,46 @@ export function BookReader({
         )}
       </div>
 
-      {/* Main Book Reading Stage */}
+        {/* Inline Saved Bookmarks Drawer */}
+        {showBookmarks && bookmarks.length > 0 && (
+          <div className="border-t border-border/50 bg-background/95 px-4 py-3">
+            <div className="container mx-auto max-w-7xl flex flex-wrap gap-2">
+              {bookmarks.map((bm) => (
+                <div
+                  key={bm.id}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border/60 bg-muted/40 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editionMode === 'pdf') {
+                        setSavedPdfPage(bm.pageNumber);
+                        setPdfCurrentPage(bm.pageNumber);
+                      } else {
+                        const idx = Math.max(0, Math.min(bookPages.length - 1, bm.pageNumber - 1));
+                        setPageCursor(twoPageSpread && idx % 2 === 1 ? idx - 1 : idx);
+                      }
+                      setShowBookmarks(false);
+                    }}
+                    className="font-medium hover:text-primary"
+                  >
+                    Page {bm.pageNumber}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveBookmark(bm.id)}
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label="Delete bookmark"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Main Book Reading Stage */}
       <div className="flex-1 container mx-auto px-3 md:px-6 py-6 md:py-8 max-w-6xl">
         {editionMode === 'pdf' && activePdf ? (
           <PdfView
@@ -440,6 +633,11 @@ export function BookReader({
             author={scripture.author}
             paperTheme={paperTheme}
             onThemeChange={setPaperTheme}
+            initialPage={savedPdfPage}
+            onPageChange={(page, total) => {
+              setPdfCurrentPage(page);
+              setPdfTotalPages(total);
+            }}
           />
         ) : hasText && bookPages.length > 0 ? (
           <div className="space-y-4">

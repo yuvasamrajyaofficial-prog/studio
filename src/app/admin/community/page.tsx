@@ -81,9 +81,9 @@ export default function CommunityModeration() {
           </div>
         </Card>
         <Card className="p-6 bg-card/50 border-border/50 text-foreground">
-          <div className="text-sm text-muted-foreground">Community Safety Score</div>
-          <div className="text-3xl font-bold mt-1 text-green-500">
-            {reports.length === 0 ? '100%' : '95%'}
+          <div className="text-sm text-muted-foreground">Moderation Queue Status</div>
+          <div className={`text-3xl font-bold mt-1 ${reports.length === 0 ? 'text-green-500' : 'text-amber-500'}`}>
+            {reports.length === 0 ? 'Clear' : 'Review Needed'}
           </div>
         </Card>
       </div>

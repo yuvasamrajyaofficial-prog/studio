@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Scripture } from "@/types/scripture";
 import { BookOpen, MapPin, Clock } from "lucide-react";
+import { getScriptureHref } from "@/lib/navigation/routes";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -67,7 +68,7 @@ export function ScriptureCard({ scripture }: ScriptureCardProps) {
       
       <CardFooter className="pt-0">
         <Button asChild className="w-full">
-          <Link href={`/scriptures/${scripture.id}`}>
+          <Link href={getScriptureHref(scripture.id)}>
             Read Now
           </Link>
         </Button>

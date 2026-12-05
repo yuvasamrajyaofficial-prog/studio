@@ -173,52 +173,38 @@ export async function testAPIKey(
 ): Promise<{ success: boolean; message: string }> {
   try {
     if (provider === 'gemini') {
-      // Test Gemini API
-      const { GoogleGenerativeAI } = await import('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' }); // Updated model
-      
-      // Try a simple test generation
-      const result = await model.generateContent('Hello');
-      const response = await result.response;
-      
-      if (response.text()) {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey.trim())}`
+      );
+      if (response.ok) {
         return { success: true, message: 'Gemini API key is valid!' };
       }
+      const errJson = await response.json().catch(() => ({}));
+      return {
+        success: false,
+        message: errJson?.error?.message || 'Invalid Gemini API key',
+      };
     } else if (provider === 'openai') {
-      // Test OpenAI API
       const response = await fetch('https://api.openai.com/v1/models', {
         headers: {
-          'Authorization': `Bearer ${apiKey}`,
+          Authorization: `Bearer ${apiKey.trim()}`,
         },
       });
-      
       if (response.ok) {
         return { success: true, message: 'OpenAI API key is valid!' };
-      } else {
-        return { success: false, message: 'Invalid OpenAI API key' };
       }
+      return { success: false, message: 'Invalid OpenAI API key' };
     } else if (provider === 'claude') {
-      // Test Claude API
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
+      const response = await fetch('https://api.anthropic.com/v1/models', {
         headers: {
-          'x-api-key': apiKey,
+          'x-api-key': apiKey.trim(),
           'anthropic-version': '2023-06-01',
-          'content-type': 'application/json',
         },
-        body: JSON.stringify({
-          model: 'claude-3-opus-20240229',
-          max_tokens: 10,
-          messages: [{ role: 'user', content: 'Hi' }],
-        }),
       });
-      
       if (response.ok) {
         return { success: true, message: 'Claude API key is valid!' };
-      } else {
-        return { success: false, message: 'Invalid Claude API key' };
       }
+      return { success: false, message: 'Invalid Claude API key' };
     }
     
     return { success: false, message: 'Unknown provider' };

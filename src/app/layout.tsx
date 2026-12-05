@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Toaster } from "@/components/ui/toaster";
+import { Toaster as SonnerToaster } from "sonner";
 import { Poppins, Noto_Serif_Devanagari } from "next/font/google";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -8,6 +9,7 @@ import { AIModal } from "@/components/ai/ai-modal";
 import { AIChatBubble } from "@/components/ai/ai-chat-bubble";
 import { AuthProvider } from "@/contexts/auth-context";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { CapacitorBridgeProvider } from "@/components/capacitor/capacitor-bridge-provider";
 
 const fontBody = Poppins({
   subsets: ["latin"],
@@ -35,6 +37,12 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -52,9 +60,11 @@ export default function RootLayout({
           <AuthProvider>
             {children}
             <Toaster />
+            <SonnerToaster position="top-center" richColors closeButton />
             <AIModal />
             <AIChatBubble />
             <BottomNav />
+            <CapacitorBridgeProvider />
           </AuthProvider>
         </ThemeProvider>
       </body>

@@ -10,10 +10,21 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "postbuild": "next-sitemap"
+    "postbuild": "next-sitemap",
+    "android:export": "cross-env CAPACITOR_BUILD=1 NODE_ENV=production NEXT_DISABLE_ESLINT=1 next build --webpack",
+    "android:sync": "npm run android:export && npx cap sync android"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/network": "^8.0.1",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capgo/capacitor-social-login": "^8.7.13",
     "@ducanh2912/next-pwa": "^10.2.9",
     "@genkit-ai/google-genai": "^1.20.0",
     "@genkit-ai/googleai": "^1.27.0",
@@ -76,6 +87,8 @@
     "zustand": "^4.5.4"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",

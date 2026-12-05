@@ -9,6 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getMediaItems, type MediaItem } from "@/lib/firebase/media";
 import { getScriptures } from "@/lib/admin/actions";
+import { getCloudflareApiBase } from "@/lib/cloudflare/client";
+import { getScriptureHref } from "@/lib/navigation/routes";
 import type { Scripture } from "@/types/schema";
 import { 
   FileText, Video, Image as ImageIcon, Search, 
@@ -59,13 +61,13 @@ export default function MediaLibraryPage() {
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Header />
 
-      <main className="flex-1 pt-24 pb-16 px-4 max-w-7xl mx-auto w-full">
+      <main className="flex-1 pt-header pb-24 md:pb-16 px-4 max-w-7xl mx-auto w-full">
         {/* Page Hero */}
-        <section className="text-center mb-12">
-          <div className="inline-flex p-3 rounded-full bg-primary/10 mb-4 border border-primary/20">
-            <BookOpen className="w-8 h-8 text-primary" />
+        <section className="text-center mb-10">
+          <div className="inline-flex p-3 rounded-xl bg-primary/10 mb-3">
+            <BookOpen className="w-7 h-7 text-primary" />
           </div>
-          <h1 className="text-4xl md:text-5xl font-headline font-bold mb-4 bg-gradient-to-r from-primary via-amber-500 to-primary bg-clip-text text-transparent">
+          <h1 className="text-3xl md:text-5xl font-headline font-bold mb-3 text-foreground">
             Scriptural Media Vault
           </h1>
           <p className="text-muted-foreground text-md max-w-xl mx-auto font-body">
@@ -133,7 +135,7 @@ export default function MediaLibraryPage() {
         {loading ? (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map(val => (
-              <div key={val} className="h-64 bg-muted/20 animate-pulse rounded-xl" />
+              <div key={val} className="h-64 bg-card border border-border rounded-xl" />
             ))}
           </div>
         ) : filteredItems.length === 0 ? (
@@ -149,16 +151,9 @@ export default function MediaLibraryPage() {
               const scriptureRefName = scriptures.find(s => s.id === item.scriptureId)?.title.en;
 
               return (
-                <motion.div
-                  key={item.id}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05 }}
-                  whileHover={{ y: -5 }}
-                  className="flex"
-                >
+                <div key={item.id} className="flex">
                   <Card 
-                    className="flex flex-col w-full overflow-hidden bg-card/60 backdrop-blur-sm border-border/40 hover:border-primary/50 transition-colors shadow-lg cursor-pointer"
+                    className="flex flex-col w-full overflow-hidden bg-card border-border hover:border-primary/50 transition-colors cursor-pointer"
                     onClick={() => setActiveMedia(item)}
                   >
                     {/* Media preview block */}
@@ -221,16 +216,18 @@ export default function MediaLibraryPage() {
                         <div className="flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
                           <span>
-                            {item.uploadedAt?.seconds 
-                              ? new Date(item.uploadedAt.seconds * 1000).toLocaleDateString()
-                              : 'Recent'}
+                            {typeof item.uploadedAt === 'string'
+                              ? new Date(item.uploadedAt).toLocaleDateString()
+                              : item.uploadedAt?.seconds
+                                ? new Date(item.uploadedAt.seconds * 1000).toLocaleDateString()
+                                : 'Recent'}
                           </span>
                         </div>
                         <span className="font-mono text-[10px]">Index: {item.orderIndex}</span>
                       </div>
                     </CardContent>
                   </Card>
-                </motion.div>
+                </div>
               );
             })}
           </div>
@@ -297,19 +294,32 @@ export default function MediaLibraryPage() {
                       <div className="flex gap-4 w-full">
                         {activeMedia.scriptureId ? (
                           <Button asChild className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
-                            <Link href={`/scriptures/${activeMedia.scriptureId}`} className="flex items-center justify-center gap-2">
+                            <Link href={getScriptureHref(activeMedia.scriptureId)} className="flex items-center justify-center gap-2">
                               <BookOpen className="w-4 h-4" /> Open as Book
                             </Link>
                           </Button>
                         ) : (
                           <Button asChild className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
-                            <a href={activeMedia.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2">
+                            <a
+                              href={activeMedia.id && activeMedia.storagePath?.startsWith('kv:')
+                                ? `${getCloudflareApiBase()}/api/media/${encodeURIComponent(activeMedia.id)}/file`
+                                : activeMedia.fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center justify-center gap-2"
+                            >
                               <Eye className="w-4 h-4" /> Open PDF
                             </a>
                           </Button>
                         )}
                         <Button asChild variant="outline" className="flex-1 border-primary/20 text-foreground">
-                          <a href={activeMedia.fileUrl} download className="flex items-center justify-center gap-2">
+                          <a
+                            href={activeMedia.id && activeMedia.storagePath?.startsWith('kv:')
+                              ? `${getCloudflareApiBase()}/api/media/${encodeURIComponent(activeMedia.id)}/file`
+                              : activeMedia.fileUrl}
+                            download
+                            className="flex items-center justify-center gap-2"
+                          >
                             <Download className="w-4 h-4" /> Download PDF
                           </a>
                         </Button>

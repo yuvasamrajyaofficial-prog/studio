@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
+import { getScriptureHref } from "@/lib/navigation/routes";
 import { Button } from "@/components/ui/button";
 import { 
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, 
@@ -229,18 +231,18 @@ export function ScriptureReader({
               <div className="mt-12 flex gap-4 justify-center">
                 {prevChapterId && (
                   <Button asChild variant="outline" className="flex-1 max-w-xs">
-                    <a href={`/scriptures/${scriptureId}/chapter/${prevChapterId}`}>
+                    <Link href={getScriptureHref(scriptureId, prevChapterId)}>
                       <ChevronLeft className="w-4 h-4 mr-2" />
                       Previous Chapter
-                    </a>
+                    </Link>
                   </Button>
                 )}
                 {nextChapterId && (
                   <Button asChild variant="outline" className="flex-1 max-w-xs">
-                    <a href={`/scriptures/${scriptureId}/chapter/${nextChapterId}`}>
+                    <Link href={getScriptureHref(scriptureId, nextChapterId)}>
                       Next Chapter
                       <ChevronRight className="w-4 h-4 ml-2" />
-                    </a>
+                    </Link>
                   </Button>
                 )}
               </div>

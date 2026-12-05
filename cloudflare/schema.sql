@@ -218,3 +218,93 @@ CREATE TABLE IF NOT EXISTS system_config (
   value_json TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS storage_assets (
+  id TEXT PRIMARY KEY,
+  owner_uid TEXT NOT NULL,
+  folder TEXT NOT NULL DEFAULT 'general',
+  file_name TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL DEFAULT 0,
+  kv_key TEXT NOT NULL,
+  url TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_storage_assets_owner ON storage_assets(owner_uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_storage_assets_kv_key ON storage_assets(kv_key);
+
+CREATE TABLE IF NOT EXISTS reading_progress (
+  user_id TEXT NOT NULL,
+  scripture_id TEXT NOT NULL,
+  media_id TEXT DEFAULT '',
+  chapter_id TEXT DEFAULT '',
+  current_page INTEGER NOT NULL DEFAULT 1,
+  total_pages INTEGER NOT NULL DEFAULT 1,
+  percent_complete INTEGER NOT NULL DEFAULT 0,
+  last_read_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, scripture_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reading_progress_user ON reading_progress(user_id, last_read_at DESC);
+
+CREATE TABLE IF NOT EXISTS bookmarks (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  scripture_id TEXT NOT NULL,
+  chapter_id TEXT DEFAULT '',
+  page_number INTEGER NOT NULL DEFAULT 1,
+  label TEXT NOT NULL DEFAULT '',
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_bookmarks_user ON bookmarks(user_id, scripture_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS sadhana_logs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  log_date TEXT NOT NULL,
+  sadhana_type TEXT NOT NULL DEFAULT 'daily',
+  title TEXT NOT NULL DEFAULT 'Daily Sadhana',
+  notes TEXT DEFAULT '',
+  duration_minutes INTEGER NOT NULL DEFAULT 0,
+  karma_awarded INTEGER NOT NULL DEFAULT 10,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(user_id, log_date, sadhana_type)
+);
+CREATE INDEX IF NOT EXISTS idx_sadhana_user_date ON sadhana_logs(user_id, log_date DESC);
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id TEXT PRIMARY KEY,
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL,
+  subject TEXT NOT NULL DEFAULT 'General Inquiry',
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'unread',
+  admin_note TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_contact_status ON contact_messages(status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  email TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'subscribed',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ai_usage_logs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'gemini',
+  model TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
+  action TEXT NOT NULL DEFAULT 'chat',
+  input_chars INTEGER NOT NULL DEFAULT 0,
+  output_chars INTEGER NOT NULL DEFAULT 0,
+  estimated_tokens INTEGER NOT NULL DEFAULT 0,
+  latency_ms INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'success',
+  error_message TEXT DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_created ON ai_usage_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage_logs(user_id, created_at DESC);

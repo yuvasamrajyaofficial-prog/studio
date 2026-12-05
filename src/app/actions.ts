@@ -12,6 +12,7 @@ import {
   getServerGeminiApiKey,
   pcm16Base64ToWavDataUri,
 } from '@/lib/ai/gemini-rest';
+import { getCloudflareApiBase } from '@/lib/cloudflare/client';
 import { z } from 'zod';
 
 const EmotionResultSchema = z.object({
@@ -28,9 +29,22 @@ const EmotionSearchOutputSchema = z.object({
   emotionSummary: z.string(),
 });
 
-export async function getScriptureSummaryAction(
-  input: SummarizeScriptureInput
-) {
+function parseJsonSafe(raw: string | null): unknown {
+  if (!raw) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return null;
+  }
+}
+
+export async function getScriptureSummaryAction(input: SummarizeScriptureInput) {
   try {
     const validatedInput = SummarizeScriptureInputSchema.parse(input);
 
@@ -43,12 +57,30 @@ export async function getScriptureSummaryAction(
     }
 
     let scriptureContent = validatedInput.scriptureContent;
-    if (validatedInput.pageContext?.path?.includes('/chapter/')) {
-      const { MOCK_CHAPTER } = await import('@/lib/mock-data');
-      const chapterText = MOCK_CHAPTER.verses
-        .map((v) => `Verse ${v.number}: ${v.translations[0].text} (${v.meaning || ''})`)
-        .join('\n');
-      scriptureContent = `Context from current chapter (${MOCK_CHAPTER.title}):\n${chapterText}\n\nUser Query: ${scriptureContent}`;
+    const pathMatch = validatedInput.pageContext?.path?.match(/\/scriptures\/([^/]+)/);
+    if (pathMatch?.[1]) {
+      try {
+        const apiBase = getCloudflareApiBase();
+        const res = await fetch(
+          `${apiBase}/api/scriptures/${encodeURIComponent(pathMatch[1])}?withContent=1`
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            scripture?: { title?: { en?: string }; author?: string; category?: string };
+            verses?: Array<{ number: number; translations?: { en?: string }; meaning?: string }>;
+          };
+          const title = data.scripture?.title?.en || pathMatch[1];
+          const verseSample = (data.verses || [])
+            .slice(0, 6)
+            .map((v) => `Verse ${v.number}: ${v.translations?.en || ''} (${v.meaning || ''})`)
+            .join('\n');
+          if (verseSample) {
+            scriptureContent = `Context from ${title}:\n${verseSample}\n\nUser Query: ${scriptureContent}`;
+          }
+        }
+      } catch {
+        // Proceed with user-supplied content
+      }
     }
 
     const userLines = [
@@ -81,13 +113,13 @@ Return JSON matching:
 }`;
 
     const { text } = await callGeminiGenerateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-2.5-flash',
       prompt,
       responseMimeType: 'application/json',
     });
 
-    const parsed = text ? SummarizeScriptureOutputSchema.safeParse(JSON.parse(text)) : null;
-    if (!parsed || !parsed.success) {
+    const parsed = SummarizeScriptureOutputSchema.safeParse(parseJsonSafe(text));
+    if (!parsed.success) {
       return {
         error: 'The AI failed to generate a valid summary. Please try again.',
         summary: null,
@@ -132,7 +164,7 @@ export async function translateTextAction(input: TranslateTextInput) {
 
     const prompt = `Translate the following text from ${validatedInput.sourceLang} to ${validatedInput.targetLang}.\n\nInput Text:\n${validatedInput.text}\n\nOnly return the translated text, with no additional commentary or explanations.`;
     const { text } = await callGeminiGenerateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-2.5-flash',
       prompt,
     });
 
@@ -200,13 +232,13 @@ Return JSON matching:
 }`;
 
     const { text } = await callGeminiGenerateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-2.5-flash',
       prompt,
       responseMimeType: 'application/json',
     });
 
-    const parsed = text ? EmotionSearchOutputSchema.safeParse(JSON.parse(text)) : null;
-    if (!parsed || !parsed.success) {
+    const parsed = EmotionSearchOutputSchema.safeParse(parseJsonSafe(text));
+    if (!parsed.success) {
       return {
         error: 'Unable to search scriptures right now. Please try again.',
         data: null,
@@ -256,10 +288,9 @@ export async function generateVerseAudioAction(text: string) {
     }
 
     const mimeType = inlineAudio.mimeType || '';
-    const audio =
-      mimeType.includes('wav')
-        ? `data:${mimeType};base64,${inlineAudio.data}`
-        : pcm16Base64ToWavDataUri(inlineAudio.data);
+    const audio = mimeType.includes('wav')
+      ? `data:${mimeType};base64,${inlineAudio.data}`
+      : pcm16Base64ToWavDataUri(inlineAudio.data);
 
     return { error: null, audio };
   } catch (error) {

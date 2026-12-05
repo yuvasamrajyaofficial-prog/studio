@@ -52,3 +52,13 @@ firestore-debug.log
 *_log*.txt
 *crash*.json
 cloudflare/worker/dist/
+external-repos/
+/out/
+
+# android build & signing secrets
+keystore.properties
+*.jks
+*.keystore
+android/.gradle/
+android/app/build/
+android/app/release/

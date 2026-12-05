@@ -5,6 +5,8 @@ import { handleUsersRoute } from './routes/users';
 import { handleScripturesRoute } from './routes/scriptures';
 import { handleContentRoute } from './routes/content';
 import { handleAiRoute } from './routes/ai';
+import { handleStorageRoute } from './routes/storage';
+import { handleFeaturesRoute } from './routes/features';
 
 export default {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
@@ -35,11 +37,18 @@ export default {
           db: dbCheck?.ok === 1,
           endpoints: [
             '/api/health',
+            '/api/stats/public',
             '/api/scriptures',
             '/api/blogs',
             '/api/wisdom',
             '/api/posts',
             '/api/media',
+            '/api/storage/upload',
+            '/api/progress',
+            '/api/bookmarks',
+            '/api/sadhana',
+            '/api/contact',
+            '/api/newsletter',
             '/api/system-config',
           ],
           timestamp: new Date().toISOString(),
@@ -61,7 +70,14 @@ export default {
 
       const authUser = await verifyFirebaseToken(request, env);
 
-      const routes = [handleUsersRoute, handleScripturesRoute, handleContentRoute, handleAiRoute];
+      const routes = [
+        handleStorageRoute,
+        handleFeaturesRoute,
+        handleUsersRoute,
+        handleScripturesRoute,
+        handleContentRoute,
+        handleAiRoute,
+      ];
       for (const handler of routes) {
         const res = await handler(request, env, path, authUser);
         if (res) return res;

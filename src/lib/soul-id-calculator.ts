@@ -1,88 +1,129 @@
-import { SoulID, AstrologyData, PsychologyData } from "@/types/user";
+import { SoulID, AstrologyData, PsychologyData } from '@/types/user';
+import {
+  computeAstronomicalState,
+  computeSiderealAscendant,
+  NAKSHATRAS,
+  RASHIS,
+  resolvePlaceCoordinates,
+} from '@/lib/panchang-calculator';
+
+const NAKSHATRA_TRAITS: Record<string, string[]> = {
+  Ketu: ['Seeker', 'Detached', 'Intuitive', 'Spiritual'],
+  Venus: ['Creative', 'Compassionate', 'Harmonious', 'Refined'],
+  Sun: ['Radiant', 'Truthful', 'Courageous', 'Luminous'],
+  Moon: ['Nurturing', 'Empathic', 'Reflective', 'Receptive'],
+  Mars: ['Focused', 'Resilient', 'Dynamic', 'Protective'],
+  Rahu: ['Curious', 'Visionary', 'Innovative', 'Unconventional'],
+  Jupiter: ['Wise', 'Devoted', 'Expansive', 'Dharmic'],
+  Saturn: ['Disciplined', 'Enduring', 'Patient', 'Grounded'],
+  Mercury: ['Articulate', 'Analytical', 'Adaptable', 'Studious'],
+};
+
+function parseBirthDateUTC(dateStr?: string, timeStr?: string, tzOffsetMinutes = 330): Date {
+  const safeDate = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : '2000-01-01';
+  const safeTime = timeStr && /^\d{2}:\d{2}/.test(timeStr) ? timeStr.slice(0, 5) : '12:00';
+  const [y, m, d] = safeDate.split('-').map(Number);
+  const [hh, mm] = safeTime.split(':').map(Number);
+  const utcMs = Date.UTC(y, m - 1, d, hh, mm, 0) - tzOffsetMinutes * 60_000;
+  return new Date(utcMs);
+}
+
+export function buildShortIdCandidate(displayName?: string | null, seedNumber?: number): string {
+  const base = (displayName || 'seeker')
+    .split(/\s+/)[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '') || 'seeker';
+  const suffix = seedNumber ? String(seedNumber).slice(-4) : String(Math.floor(100 + Math.random() * 899));
+  return `@${base}_${suffix}`;
+}
 
 export function calculateSoulID(
   data: Partial<AstrologyData>,
   psychologyOverride?: Partial<PsychologyData>
 ): SoulID {
-  const rashiList = [
-    "Mesha (Aries)", "Vrishabha (Taurus)", "Mithuna (Gemini)", "Karka (Cancer)",
-    "Simha (Leo)", "Kanya (Virgo)", "Tula (Libra)", "Vrishchika (Scorpio)",
-    "Dhanu (Sagittarius)", "Makara (Capricorn)", "Kumbha (Aquarius)", "Meena (Pisces)"
-  ];
+  const coords = resolvePlaceCoordinates(data.placeOfBirth);
+  const lat = typeof data.lat === 'number' ? data.lat : coords.lat;
+  const lng = typeof data.lng === 'number' ? data.lng : coords.lng;
+  const birthDate = parseBirthDateUTC(data.dateOfBirth, data.timeOfBirth, coords.tzOffsetMinutes);
 
-  const nakshatraList = [
-    "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
-    "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni",
-    "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
-    "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta",
-    "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"
-  ];
+  const astro = computeAstronomicalState(birthDate);
+  const ascDeg = computeSiderealAscendant(birthDate, lat, lng);
 
-  // Deterministic seed generation from Date of Birth & Time of Birth
-  let seed = 0;
-  const strToHash = `${data.dateOfBirth || '2000-01-01'}-${data.timeOfBirth || '12:00'}-${data.placeOfBirth || 'Kashi'}`;
-  for (let i = 0; i < strToHash.length; i++) {
-    seed = (seed << 5) - seed + strToHash.charCodeAt(i);
-    seed |= 0;
+  const rashiIndex = Math.floor(astro.moonSidereal / 30) % 12;
+  const nakshatraIndex = Math.floor(astro.moonSidereal / (360 / 27)) % 27;
+  const lagnaIndex = Math.floor(ascDeg / 30) % 12;
+
+  const rashi = RASHIS[rashiIndex];
+  const nakshatraMeta = NAKSHATRAS[nakshatraIndex];
+  const lagna = RASHIS[lagnaIndex];
+
+  // Deterministic karmic signature derived from sidereal longitudes + birth input string
+  const signatureSeed = Math.abs(
+    Math.round(astro.moonSidereal * 100) * 13 +
+      Math.round(astro.sunSidereal * 100) * 7 +
+      Math.round(ascDeg * 100) * 19
+  );
+  const karmicSignature = (signatureSeed % 8999) + 1000;
+
+  // Derive balanced default Guna profile from Nakshatra lord & element
+  const ruler = nakshatraMeta.ruler;
+  const isSattvaRuler = ruler === 'Moon' || ruler === 'Jupiter' || ruler === 'Sun';
+  const isRajasRuler = ruler === 'Venus' || ruler === 'Mars' || ruler === 'Mercury';
+
+  const defaultGuna: 'Sattva' | 'Rajas' | 'Tamas' = isSattvaRuler
+    ? 'Sattva'
+    : isRajasRuler
+      ? 'Rajas'
+      : 'Tamas';
+
+  const gunaBalance = psychologyOverride?.gunaBalance || {
+    sattva: isSattvaRuler ? 48 + (rashiIndex % 15) : 34 + (rashiIndex % 10),
+    rajas: isRajasRuler ? 44 + (nakshatraIndex % 12) : 28 + (lagnaIndex % 10),
+    tamas: 0,
+  };
+  if (!psychologyOverride?.gunaBalance) {
+    gunaBalance.tamas = Math.max(10, 100 - gunaBalance.sattva - gunaBalance.rajas);
   }
-  const positiveSeed = Math.abs(seed);
 
-  const rashiIndex = positiveSeed % rashiList.length;
-  const nakshatraIndex = (positiveSeed * 7) % nakshatraList.length;
-  const lagnaIndex = (positiveSeed * 13) % rashiList.length;
+  // Ayurveda element mapping by Rashi element (Fire->Pitta, Earth/Water->Kapha, Air->Vata)
+  const elemIdx = rashiIndex % 4; // 0: Fire, 1: Earth, 2: Air, 3: Water
+  const defaultDosha: 'Vata' | 'Pitta' | 'Kapha' =
+    elemIdx === 0 ? 'Pitta' : elemIdx === 2 ? 'Vata' : 'Kapha';
 
-  const rashi = rashiList[rashiIndex];
-  const nakshatra = nakshatraList[nakshatraIndex];
-  const lagna = rashiList[lagnaIndex];
-
-  const gunas: ("Sattva" | "Rajas" | "Tamas")[] = ["Sattva", "Rajas", "Sattva"];
-  const dominantGuna = gunas[positiveSeed % gunas.length];
-
-  const doshas: ("Vata" | "Pitta" | "Kapha")[] = ["Vata", "Pitta", "Kapha"];
-  const dosha = doshas[(positiveSeed * 3) % doshas.length];
-
-  const sattvaVal = 40 + (positiveSeed % 30);
-  const rajasVal = 30 + ((positiveSeed * 3) % 25);
-  const tamasVal = 100 - (sattvaVal + rajasVal);
+  const doshaBalance = psychologyOverride?.doshaBalance || {
+    vata: defaultDosha === 'Vata' ? 45 : 28,
+    pitta: defaultDosha === 'Pitta' ? 45 : 30,
+    kapha: defaultDosha === 'Kapha' ? 45 : 27,
+  };
 
   const psychology: PsychologyData = {
-    dominantGuna: psychologyOverride?.dominantGuna || dominantGuna,
-    gunaBalance: psychologyOverride?.gunaBalance || {
-      sattva: sattvaVal,
-      rajas: rajasVal,
-      tamas: Math.max(5, tamasVal),
-    },
-    dosha: psychologyOverride?.dosha || dosha,
-    doshaBalance: psychologyOverride?.doshaBalance || {
-      vata: 35,
-      pitta: 35,
-      kapha: 30,
-    },
-    personalityTraits: psychologyOverride?.personalityTraits || [
-      "Seeker",
-      "Resilient",
-      "Intuitive",
-      "Compassionate",
-    ],
+    dominantGuna: psychologyOverride?.dominantGuna || defaultGuna,
+    gunaBalance,
+    dosha: psychologyOverride?.dosha || defaultDosha,
+    doshaBalance,
+    personalityTraits:
+      psychologyOverride?.personalityTraits || NAKSHATRA_TRAITS[ruler] || ['Seeker', 'Reflective', 'Mindful', 'Steady'],
   };
 
   return {
     astrology: {
-      dateOfBirth: data.dateOfBirth || "",
-      timeOfBirth: data.timeOfBirth || "",
-      placeOfBirth: data.placeOfBirth || "",
+      dateOfBirth: data.dateOfBirth || '',
+      timeOfBirth: data.timeOfBirth || '',
+      placeOfBirth: data.placeOfBirth || coords.label,
+      lat,
+      lng,
       rashi,
-      nakshatra,
+      nakshatra: nakshatraMeta.name,
       lagna,
     },
     psychology,
-    karmicSignature: (positiveSeed % 9000) + 1000,
-    signatureHash: `soul_${positiveSeed.toString(36)}`,
+    karmicSignature,
+    signatureHash: `soul_${signatureSeed.toString(36)}`,
   };
 }
 
 export function getKarmicGlowColor(psychology: PsychologyData): string {
-  if (psychology.dominantGuna === "Sattva") return "#fbbf24"; // Amber
-  if (psychology.dominantGuna === "Rajas") return "#ef4444"; // Red
-  return "#3b82f6"; // Blue (Tamas)
+  if (psychology.dominantGuna === 'Sattva') return '#fbbf24';
+  if (psychology.dominantGuna === 'Rajas') return '#ef4444';
+  return '#3b82f6';
 }

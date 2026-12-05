@@ -17,7 +17,7 @@ import { useAIState } from './ai-actions';
 import { Bot, Send, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '../ui/avatar';
-import { getScriptureSummaryAction } from '@/app/actions';
+import { getScriptureSummaryAction } from '@/lib/ai/ai-actions';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '../ui/form';
 import { useAuth } from '@/contexts/auth-context';
 

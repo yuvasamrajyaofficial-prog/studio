@@ -137,3 +137,25 @@ export async function getComments(postId: string): Promise<Comment[]> {
     return [];
   }
 }
+
+export async function updatePost(postId: string, data: { content?: string; tags?: string[] }) {
+  await cfFetch(`/api/posts/${encodeURIComponent(postId)}`, {
+    method: "PATCH",
+    body: data,
+    requireAuth: true,
+  });
+}
+
+export async function deletePost(postId: string) {
+  await cfFetch(`/api/posts/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    requireAuth: true,
+  });
+}
+
+export async function deleteComment(commentId: string) {
+  await cfFetch(`/api/comments/${encodeURIComponent(commentId)}`, {
+    method: "DELETE",
+    requireAuth: true,
+  });
+}

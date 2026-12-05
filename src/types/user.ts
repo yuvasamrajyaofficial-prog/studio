@@ -84,6 +84,8 @@ export interface UserPreferences {
     email: boolean;
     push: boolean;
     dailyWisdom: boolean;
+    readingReminders?: boolean;
+    communityUpdates?: boolean;
   };
 }
 
@@ -100,6 +102,21 @@ export interface UserSettings {
   ai?: {
     provider?: 'gemini' | 'openai' | 'claude';
     apiKey?: string;
+  };
+  reading?: {
+    fontSize?: 'small' | 'medium' | 'large' | 'xlarge';
+    lineSpacing?: 'compact' | 'normal' | 'relaxed';
+    showTransliteration?: boolean;
+    showWordMeanings?: boolean;
+  };
+  audio?: {
+    ttsVoice?: string;
+    playbackSpeed?: string;
+  };
+  privacy?: {
+    showSoulIdPublicly?: boolean;
+    showReadingProgress?: boolean;
+    allowAiTraining?: boolean;
   };
   [key: string]: any;
 }

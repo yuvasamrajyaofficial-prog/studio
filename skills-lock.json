@@ -1,0 +1,109 @@
+{
+  "skills": {
+    "capacitor-app-development": {
+      "commit": "e2b659c5bc42323f3362999abb69bb62655a87da",
+      "computedHash": "08b2dbca1352d310d17055f1f4944c22a3756bf7df5e430722712fdde50a5f44",
+      "installMode": "copy",
+      "skillPath": "skills/capacitor-app-development/SKILL.md",
+      "source": "capawesome-team/skills",
+      "sourceType": "github"
+    },
+    "capacitor-best-practices": {
+      "commit": "e82217b8fa76e11a2b2fdb49c6a221df8359cb54",
+      "computedHash": "541b0dd17db972b1eee59ccab876e68e5db99d130c09db2c43a88afb95154db9",
+      "installMode": "copy",
+      "skillPath": "skills/capacitor-best-practices/SKILL.md",
+      "source": "Cap-go/capgo-skills",
+      "sourceType": "github"
+    },
+    "capacitor-in-app-purchases": {
+      "commit": "e2b659c5bc42323f3362999abb69bb62655a87da",
+      "computedHash": "487985402fcb9bb0bd144cbeb14888dffca652c9f2f2a9b57ee5af820b577d1b",
+      "installMode": "copy",
+      "skillPath": "skills/capacitor-in-app-purchases/SKILL.md",
+      "source": "capawesome-team/skills",
+      "sourceType": "github"
+    },
+    "capacitor-react": {
+      "commit": "e2b659c5bc42323f3362999abb69bb62655a87da",
+      "computedHash": "2e46baff22ff5978e8d35ece3925b8dc84b7e6ab871c4e20a4105bc07d1db83f",
+      "installMode": "copy",
+      "skillPath": "skills/capacitor-react/SKILL.md",
+      "source": "capawesome-team/skills",
+      "sourceType": "github"
+    },
+    "firebase-auth-basics": {
+      "commit": "2651897b88c2dd3313f4f1b348d46f42ec0b420f",
+      "computedHash": "0ec2e13f1492b5552c5db962c67f1b0d9b2c8f1c424d71ffa726ee26c751b683",
+      "installMode": "copy",
+      "skillPath": "skills/firebase-auth-basics/SKILL.md",
+      "source": "firebase/agent-skills",
+      "sourceType": "github"
+    },
+    "firebase-ssr": {
+      "commit": "2651897b88c2dd3313f4f1b348d46f42ec0b420f",
+      "computedHash": "98e9c9d1e9328a5cd1d39eb28bc07f41a548ac9a82943975a217272a7f07c1ac",
+      "installMode": "copy",
+      "skillPath": "skills/firebase-ssr/SKILL.md",
+      "source": "firebase/agent-skills",
+      "sourceType": "github"
+    },
+    "remotion-best-practices": {
+      "commit": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+      "computedHash": "a3fa3a2e4dec900c3d77face87276c75888da901cf65f4c3ce5581ce7880f521",
+      "installMode": "copy",
+      "skillPath": "skills/remotion-best-practices/SKILL.md",
+      "source": "remotion-dev/skills",
+      "sourceType": "github"
+    },
+    "remotion-captions": {
+      "commit": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+      "computedHash": "b0270878c592f069a7aa1b1a14f7479307a736840475de99ed03648c9800efca",
+      "installMode": "copy",
+      "skillPath": "skills/remotion-captions/SKILL.md",
+      "source": "remotion-dev/skills",
+      "sourceType": "github"
+    },
+    "remotion-render": {
+      "commit": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+      "computedHash": "de172a6218f6361927f19ad200fc5a58c3a9a60429b4bcf891d7f608dd8d5247",
+      "installMode": "copy",
+      "skillPath": "skills/remotion-render/SKILL.md",
+      "source": "remotion-dev/skills",
+      "sourceType": "github"
+    },
+    "subscription-app-revenue": {
+      "commit": "e82217b8fa76e11a2b2fdb49c6a221df8359cb54",
+      "computedHash": "9f1ac7906c04da75de3617834360ac144312b00c0afd8e34106de6cfc43b81e9",
+      "installMode": "copy",
+      "skillPath": "skills/subscription-app-revenue/SKILL.md",
+      "source": "Cap-go/capgo-skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa",
+      "installMode": "copy",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "installMode": "copy",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "installMode": "copy",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

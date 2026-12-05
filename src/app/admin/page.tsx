@@ -2,16 +2,26 @@
 
 import React, { useState, useEffect } from 'react';
 import { 
-  Users, BookOpen, MessageSquare, TrendingUp, 
-  Activity, Shield, Bell, ArrowUpRight, ArrowDownRight,
+  Users, BookOpen, MessageSquare, 
+  Activity, Shield, ArrowUpRight,
   Clock, CheckCircle2, AlertCircle, Database, LayoutDashboard,
-  FileText, Video, Loader2, Play, Eye, Trash2
+  FileText, Video, Loader2, Eye, Trash2, Mail, Download, RefreshCw
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { motion } from 'framer-motion';
 import { toast } from "sonner";
+import {
+  getAdminOverview,
+  getContactMessages,
+  updateContactMessage,
+  deleteContactMessage,
+  type AdminOverviewData,
+  type ContactMessageItem,
+} from "@/lib/cloudflare/admin-metrics";
+import { getCloudflareApiBase } from "@/lib/cloudflare/client";
 
 // Media and Storage actions
 import { getMediaItems, createMediaItem, uploadBookMediaFile, updateMediaItem, deleteMediaItem, type MediaItem } from "@/lib/firebase/media";
@@ -37,28 +47,67 @@ import type { Scripture, Chapter, Verse } from "@/types/schema";
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
-  
+  const [overview, setOverview] = useState<AdminOverviewData | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
+
+  const loadOverview = async () => {
+    setLoadingOverview(true);
+    try {
+      const data = await getAdminOverview();
+      setOverview(data);
+    } catch (error) {
+      console.error("Failed to fetch admin overview:", error);
+    } finally {
+      setLoadingOverview(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOverview();
+  }, []);
+
+  const handleDownloadReport = () => {
+    if (!overview) {
+      toast.info("Telemetry is still loading");
+      return;
+    }
+    const blob = new Blob(
+      [JSON.stringify({ generatedAt: new Date().toISOString(), ...overview }, null, 2)],
+      { type: "application/json" }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `malola-telemetry-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("Telemetry report downloaded");
+  };
+
   return (
     <div className="space-y-8">
       {/* Welcome Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-3xl font-bold text-foreground mb-2">Dashboard Overview</h2>
-          <p className="text-muted-foreground">Welcome back, Administrator.</p>
+          <p className="text-muted-foreground">Live Cloudflare D1 & KV platform telemetry.</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="border-border/50">
-            <Clock className="w-4 h-4 mr-2" />
-            Last 24h
+          <Button variant="outline" className="border-border/50" onClick={loadOverview} disabled={loadingOverview}>
+            <RefreshCw className={`w-4 h-4 mr-2 ${loadingOverview ? "animate-spin" : ""}`} />
+            Refresh Live Data
           </Button>
-          <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+          <Button className="bg-primary hover:bg-primary/90 text-primary-foreground" onClick={handleDownloadReport}>
+            <Download className="w-4 h-4 mr-2" />
             Download Report
           </Button>
         </div>
       </div>
 
       <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted/50 p-1">
+        <TabsList className="bg-muted/50 p-1 flex-wrap h-auto">
           <TabsTrigger value="overview" className="gap-2">
             <LayoutDashboard className="w-4 h-4" /> Overview
           </TabsTrigger>
@@ -71,10 +120,13 @@ export default function AdminDashboard() {
           <TabsTrigger value="media" className="gap-2">
             <Video className="w-4 h-4" /> Media Vault
           </TabsTrigger>
+          <TabsTrigger value="inbox" className="gap-2">
+            <Mail className="w-4 h-4" /> Inbox {overview?.counts.unreadContacts ? `(${overview.counts.unreadContacts})` : ""}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <OverviewTab />
+          <OverviewTab overview={overview} loading={loadingOverview} />
         </TabsContent>
 
         <TabsContent value="content" className="space-y-6">
@@ -87,6 +139,10 @@ export default function AdminDashboard() {
 
         <TabsContent value="media" className="space-y-6">
           <MediaManagementTab />
+        </TabsContent>
+
+        <TabsContent value="inbox" className="space-y-6">
+          <ContactInboxTab onUpdated={loadOverview} />
         </TabsContent>
       </Tabs>
     </div>
@@ -377,86 +433,111 @@ function ContentManagementTab() {
   return null;
 }
 
-function OverviewTab() {
+function OverviewTab({ overview, loading }: { overview: AdminOverviewData | null; loading: boolean }) {
+  if (loading && !overview) {
+    return (
+      <div className="py-16 flex justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const counts = overview?.counts;
+  const health = overview?.health;
+  const activity = overview?.activity || [];
+  const storageMB = ((counts?.storageBytes || 0) / (1024 * 1024)).toFixed(2);
+
   return (
     <>
-      {/* Stats Grid */}
+      {/* Live Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard 
-          title="Total Users" 
-          value="12,482" 
-          change="+12%" 
-          isPositive={true} 
+        <StatCard
+          title="Registered Seekers"
+          value={String(counts?.users ?? 0)}
+          subtitle={`${counts?.aiChats ?? 0} AI conversations`}
           icon={Users}
           color="text-blue-500"
         />
-        <StatCard 
-          title="Active Sessions" 
-          value="842" 
-          change="+5%" 
-          isPositive={true} 
-          icon={Activity}
-          color="text-green-500"
-        />
-        <StatCard 
-          title="Scripture Reads" 
-          value="45.2k" 
-          change="-2%" 
-          isPositive={false} 
+        <StatCard
+          title="Scriptures & Books"
+          value={String(counts?.scriptures ?? 0)}
+          subtitle={`${counts?.pdfBooks ?? 0} PDF volumes • ${counts?.verses ?? 0} verses`}
           icon={BookOpen}
           color="text-purple-500"
         />
-        <StatCard 
-          title="Community Posts" 
-          value="1,204" 
-          change="+18%" 
-          isPositive={true} 
+        <StatCard
+          title="Community & Media"
+          value={String(counts?.posts ?? 0)}
+          subtitle={`${counts?.media ?? 0} assets (${storageMB} MB KV) • ${counts?.pendingReports ?? 0} reports`}
           icon={MessageSquare}
           color="text-amber-500"
+        />
+        <StatCard
+          title="Inbox & Subscribers"
+          value={String(counts?.unreadContacts ?? 0)}
+          subtitle={`Unread messages • ${counts?.newsletterSubscribers ?? 0} newsletter subscribers`}
+          icon={Mail}
+          color="text-green-500"
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Recent Activity */}
+        {/* Live Recent Activity */}
         <Card className="lg:col-span-2 bg-card/50 border-border/50 text-foreground p-6">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-bold">Recent Activity</h3>
-            <Button variant="ghost" size="sm" className="text-primary">View All</Button>
+            <h3 className="text-xl font-bold">Recent Platform Activity</h3>
+            <span className="text-xs font-mono text-muted-foreground">Live D1 Feed</span>
           </div>
-          <div className="space-y-4">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center gap-4 p-3 rounded-lg bg-muted/20">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Users className="w-5 h-5 text-primary" />
+          {activity.length === 0 ? (
+            <div className="text-center py-10 text-muted-foreground text-sm">
+              No recent activity recorded yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activity.map((item) => (
+                <div key={item.id} className="flex items-center gap-4 p-3 rounded-lg bg-muted/20">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                    {item.type === "user" ? (
+                      <Users className="w-5 h-5 text-blue-400" />
+                    ) : item.type === "post" ? (
+                      <MessageSquare className="w-5 h-5 text-amber-400" />
+                    ) : (
+                      <FileText className="w-5 h-5 text-purple-400" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{item.title}</p>
+                    <p className="text-xs text-muted-foreground truncate">{item.description}</p>
+                  </div>
+                  <span className="text-xs text-muted-foreground font-mono shrink-0">
+                    {new Date(item.timestamp).toLocaleDateString()}
+                  </span>
                 </div>
-                <div className="flex-1">
-                  <p className="text-sm">
-                    <span className="font-bold text-foreground">User_{1000+i}</span> completed a meditation session.
-                  </p>
-                  <p className="text-xs text-muted-foreground">2 minutes ago</p>
-                </div>
-                <ArrowUpRight className="w-4 h-4 text-muted-foreground" />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </Card>
 
-        {/* System Health */}
+        {/* Live System Health */}
         <Card className="bg-card/50 border-border/50 text-foreground p-6">
           <h3 className="text-xl font-bold mb-6">System Health</h3>
           <div className="space-y-6">
-            <HealthItem title="API Server" status="Operational" isHealthy={true} />
-            <HealthItem title="Database" status="Operational" isHealthy={true} />
-            <HealthItem title="AI Models" status="High Latency" isHealthy={false} />
-            <HealthItem title="Storage" status="Operational" isHealthy={true} />
+            <HealthItem title="Cloudflare Worker API" status={health?.api || "Operational"} isHealthy={health?.api === "Operational"} />
+            <HealthItem title="D1 SQL Database" status={health?.database || "Operational"} isHealthy={health?.database === "Operational"} />
+            <HealthItem title="KV Binary Storage" status={health?.storage || "Operational"} isHealthy={true} />
+            <HealthItem title="AI Guide Flag" status={health?.aiStatus || "Operational"} isHealthy={health?.aiStatus !== "Disabled"} />
           </div>
-          
+
           <div className="mt-8 p-4 rounded-xl bg-primary/5 border border-primary/10">
             <div className="flex items-center gap-3 mb-2">
               <Shield className="w-5 h-5 text-primary" />
-              <span className="font-bold text-sm">Security Status</span>
+              <span className="font-bold text-sm">
+                {health?.maintenanceMode ? "Maintenance Mode Active" : "Edge Infrastructure Online"}
+              </span>
             </div>
-            <p className="text-xs text-muted-foreground">All systems are currently protected. No threats detected in the last 24 hours.</p>
+            <p className="text-xs text-muted-foreground">
+              {counts?.blogs ?? 0} blogs • {counts?.wisdomEntries ?? 0} daily wisdom quotes stored in D1.
+            </p>
           </div>
         </Card>
       </div>
@@ -464,21 +545,125 @@ function OverviewTab() {
   );
 }
 
-function StatCard({ title, value, change, isPositive, icon: Icon, color }: any) {
+function ContactInboxTab({ onUpdated }: { onUpdated: () => void }) {
+  const [messages, setMessages] = useState<ContactMessageItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadInbox = async () => {
+    setLoading(true);
+    try {
+      const list = await getContactMessages();
+      setMessages(list);
+    } catch {
+      toast.error("Failed to load contact messages");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadInbox();
+  }, []);
+
+  const handleMarkStatus = async (id: string, status: ContactMessageItem["status"]) => {
+    try {
+      await updateContactMessage(id, { status });
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, status } : m)));
+      onUpdated();
+      toast.success(`Marked as ${status}`);
+    } catch {
+      toast.error("Failed to update message status");
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteContactMessage(id);
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      onUpdated();
+      toast.success("Message deleted");
+    } catch {
+      toast.error("Failed to delete message");
+    }
+  };
+
+  return (
+    <Card className="p-6 border-border/50 bg-card/50">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h3 className="text-xl font-bold">Contact Submissions</h3>
+          <p className="text-xs text-muted-foreground">Messages sent from the public Contact form.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={loadInbox}>
+          Refresh
+        </Button>
+      </div>
+
+      {loading ? (
+        <div className="py-12 flex justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        </div>
+      ) : messages.length === 0 ? (
+        <div className="py-12 text-center text-muted-foreground text-sm">
+          No contact messages received yet.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {messages.map((msg) => (
+            <div key={msg.id} className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-bold text-sm">
+                    {msg.firstName} {msg.lastName}
+                  </span>
+                  <span className="text-xs text-muted-foreground ml-2">&lt;{msg.email}&gt;</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={msg.status === "unread" ? "default" : "secondary"} className="capitalize">
+                    {msg.status}
+                  </Badge>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {new Date(msg.createdAt).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              <p className="text-xs font-semibold text-primary">{msg.subject}</p>
+              <p className="text-sm whitespace-pre-wrap">{msg.message}</p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                {msg.status === "unread" && (
+                  <Button size="sm" variant="outline" onClick={() => handleMarkStatus(msg.id, "read")}>
+                    Mark Read
+                  </Button>
+                )}
+                {msg.status !== "replied" && (
+                  <Button size="sm" variant="outline" onClick={() => handleMarkStatus(msg.id, "replied")}>
+                    Mark Replied
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => handleDelete(msg.id)}>
+                  <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function StatCard({ title, value, subtitle, icon: Icon, color }: any) {
   return (
     <Card className="bg-card/50 border-border/50 text-foreground p-6">
       <div className="flex items-start justify-between mb-4">
         <div className={`p-3 rounded-lg bg-muted/20 ${color}`}>
           <Icon className="w-6 h-6" />
         </div>
-        <div className={`flex items-center text-sm ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
-          {isPositive ? <ArrowUpRight className="w-4 h-4 mr-1" /> : <ArrowDownRight className="w-4 h-4 mr-1" />}
-          {change}
-        </div>
       </div>
       <div>
         <p className="text-sm font-medium text-muted-foreground">{title}</p>
         <h4 className="text-2xl font-bold mt-1">{value}</h4>
+        {subtitle && <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>}
       </div>
     </Card>
   );
@@ -803,7 +988,13 @@ function MediaManagementTab() {
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
                       <Button variant="ghost" size="icon" asChild className="h-8 w-8 hover:text-primary">
-                        <a href={item.fileUrl} target="_blank" rel="noopener noreferrer">
+                        <a
+                          href={item.id && item.storagePath?.startsWith('kv:')
+                            ? `${getCloudflareApiBase()}/api/media/${encodeURIComponent(item.id)}/file`
+                            : item.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
                           <Eye className="w-4 h-4" />
                         </a>
                       </Button>

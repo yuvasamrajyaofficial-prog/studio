@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Scripture, Chapter, Verse } from '@/types/schema';
 import { getChapters, getVerses } from '@/lib/admin/actions';
-import { generateVerseAudioAction } from '@/app/actions';
+import { generateVerseAudioAction } from '@/lib/ai/ai-actions';
 
 interface ScriptureReaderProps {
   scripture: Scripture;

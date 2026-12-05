@@ -1,17 +1,19 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { 
-  User, 
+import {
+  User,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   updateProfile
 } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
 import { auth } from '@/lib/firebase/config';
 import { createUserProfile, getUserProfile } from '@/lib/firebase/firestore';
 import type { UserProfile } from '@/types/user';
@@ -20,6 +22,7 @@ interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
   loading: boolean;
+  refreshProfile: () => Promise<void>;
   signUp: (email: string, password: string, displayName?: string) => Promise<User>;
   signIn: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -120,9 +123,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = async () => {
     try {
-      const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
+      let signedInUser: User;
+
+      if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('SocialLogin')) {
+        const webClientId = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+        if (!webClientId) {
+          throw new Error(
+            'Native Google Sign-In requires NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID in build environment. Please sign in with Email & Password or configure the Web Client ID.'
+          );
+        }
+        const { SocialLogin } = await import('@capgo/capacitor-social-login');
+        await SocialLogin.initialize({
+          google: { webClientId },
+        });
+        const res = await SocialLogin.login({ provider: 'google', options: {} });
+        const idToken = (res.result as { idToken?: string })?.idToken;
+        if (!idToken) {
+          throw new Error('Google Sign-In did not return an ID token.');
+        }
+        const cred = GoogleAuthProvider.credential(idToken);
+        const result = await signInWithCredential(auth, cred);
+        signedInUser = result.user;
+      } else {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        signedInUser = result.user;
+      }
+
+      const user = signedInUser;
 
       // Create user profile if it doesn't exist
       try {
@@ -155,10 +183,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.error("Error creating user profile:", profileError);
       }
 
+      await refreshProfile();
       return user;
     } catch (error) {
       console.error("Google Sign-In Error:", error);
       throw error;
+    }
+  };
+
+  const refreshProfile = async () => {
+    const current = auth?.currentUser;
+    if (!current) {
+      setUserProfile(null);
+      return;
+    }
+    const profile = await getUserProfile(current.uid);
+    if (profile) {
+      setUserProfile(profile);
     }
   };
 
@@ -167,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userProfile, loading, signUp, signIn, resetPassword, signInWithGoogle, signOut }}>
+    <AuthContext.Provider value={{ user, userProfile, loading, refreshProfile, signUp, signIn, resetPassword, signInWithGoogle, signOut }}>
       {!loading && children}
     </AuthContext.Provider>
   );

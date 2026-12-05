@@ -6,7 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getScriptureSummaryAction } from "@/app/actions";
+import { getScriptureSummaryAction } from "@/lib/ai/ai-actions";
 import type { Scripture } from "@/lib/scriptures";
 import { BookOpen, AlertTriangle, Atom, Route } from "lucide-react";
 import { Button } from "./ui/button";

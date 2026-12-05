@@ -45,7 +45,7 @@ export default function SystemSettings() {
     setSaving(true);
     try {
       await updateSystemConfig(config);
-      toast({ title: 'Settings Saved', description: 'System configuration updated successfully in Firestore.' });
+      toast({ title: 'Settings Saved', description: 'System configuration updated successfully in Cloudflare D1 & KV.' });
     } catch (error) {
       console.error('Failed to save config:', error);
       toast({ title: 'Error', description: 'Failed to save configuration.', variant: 'destructive' });
@@ -143,7 +143,7 @@ export default function SystemSettings() {
 
               <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 text-xs text-foreground/80">
                 <p className="font-bold text-primary mb-1">Live Persistence Status</p>
-                Settings modified on this dashboard instantly persist to the global <code className="text-accent font-mono">system_config/global</code> document in Firestore.
+                Settings modified on this dashboard persist directly to the <code className="text-accent font-mono">system_config</code> table in Cloudflare D1 and edge KV cache.
               </div>
             </div>
           </Card>

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Sparkles, BookOpen, Loader2, X } from 'lucide-react';
-import { emotionSearchAction } from '@/app/actions';
+import { emotionSearchAction } from '@/lib/ai/ai-actions';
 
 type SearchResult = {
   title: string;

@@ -16,22 +16,21 @@ import {
   EyeOff,
   ExternalLink,
   ChevronLeft,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
-import { saveAISettings, getAISettings, testAPIKey } from '@/lib/ai/settings-storage';
-
-type Provider = 'gemini' | 'openai' | 'claude';
-
-interface AISettings {
-  provider: Provider;
-  apiKey: string;
-  isValid: boolean;
-  lastTested?: Date;
-}
+import {
+  deleteAISettings,
+  getAISettings,
+  saveAISettings,
+  testAPIKey,
+  type AISettings,
+  type Provider,
+} from '@/lib/ai/settings-storage';
 
 export default function AISettingsPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [selectedProvider, setSelectedProvider] = useState<Provider>('gemini');
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -40,14 +39,14 @@ export default function AISettingsPage() {
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [currentSettings, setCurrentSettings] = useState<AISettings | null>(null);
 
-  // Redirect if not authenticated
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       router.push('/login');
     } else {
       loadSettings();
     }
-  }, [user, router]);
+  }, [user, authLoading, router]);
 
   const loadSettings = async () => {
     if (!user) return;
@@ -56,6 +55,8 @@ export default function AISettingsPage() {
       setCurrentSettings(settings);
       setSelectedProvider(settings.provider);
       setApiKey(settings.apiKey);
+    } else {
+      setCurrentSettings(null);
     }
   };
 
@@ -68,7 +69,7 @@ export default function AISettingsPage() {
     try {
       const result = await testAPIKey(selectedProvider, apiKey);
       setTestResult(result);
-    } catch (error) {
+    } catch {
       setTestResult({
         success: false,
         message: 'Failed to test API key. Please check your connection.',
@@ -82,23 +83,21 @@ export default function AISettingsPage() {
     if (!user || !apiKey.trim()) return;
 
     setIsSaving(true);
-
     try {
       await saveAISettings(user.uid, {
         provider: selectedProvider,
-        apiKey,
-        isValid: testResult?.success || false,
-        lastTested: testResult?.success ? new Date() : undefined,
+        apiKey: apiKey.trim(),
+        isValid: testResult ? testResult.success : true,
+        lastTested: new Date(),
       });
 
       setTestResult({
         success: true,
-        message: 'Settings saved successfully!',
+        message: 'Encrypted AI key saved to your account.',
       });
 
-      // Reload settings
       await loadSettings();
-    } catch (error) {
+    } catch {
       setTestResult({
         success: false,
         message: 'Failed to save settings. Please try again.',
@@ -108,19 +107,32 @@ export default function AISettingsPage() {
     }
   };
 
-  if (!user) {
-    return null;
+  const handleRemoveKey = async () => {
+    if (!user) return;
+    setIsSaving(true);
+    try {
+      await deleteAISettings(user.uid);
+      setApiKey('');
+      setCurrentSettings(null);
+      setTestResult({ success: true, message: 'Personal AI key removed.' });
+    } catch {
+      setTestResult({ success: false, message: 'Failed to remove key.' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
-      {/* Background decorative elements */}
-      <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10" />
-      <div className="absolute top-20 left-10 w-72 h-72 bg-purple-600/20 rounded-full blur-3xl" />
-      <div className="absolute bottom-20 right-10 w-96 h-96 bg-amber-600/20 rounded-full blur-3xl" />
-
-      <div className="relative z-10 container mx-auto px-4 py-8 max-w-4xl">
-        {/* Header */}
+    <div className="min-h-screen bg-background pt-safe pb-24 md:pb-12">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="mb-8">
           <Link
             href="/ai-guide"
@@ -131,20 +143,18 @@ export default function AISettingsPage() {
           </Link>
           <h1 className="text-3xl font-bold text-foreground mb-2">AI Settings</h1>
           <p className="text-muted-foreground">
-            Configure your AI provider and API key to enable spiritual guidance
+            Configure your personal AI provider and key (or use MALOLA&apos;s built-in Gemini guide).
           </p>
         </div>
 
-        {/* Main Settings Card */}
-        <Card className="bg-card border-border/50 backdrop-blur-xl p-8 rounded-3xl">
-          {/* Provider Selection */}
+        <Card className="bg-card border-border p-6 sm:p-8 rounded-2xl shadow-sm">
           <div className="mb-8">
             <Label className="text-foreground text-lg mb-4 block">Choose AI Provider</Label>
             <div className="grid md:grid-cols-3 gap-4">
-              {/* Gemini */}
               <button
+                type="button"
                 onClick={() => setSelectedProvider('gemini')}
-                className={`p-6 rounded-2xl border-2 transition-all ${
+                className={`p-6 rounded-2xl border-2 text-left transition-all ${
                   selectedProvider === 'gemini'
                     ? 'border-primary bg-primary/10'
                     : 'border-border/50 hover:border-border bg-muted/20'
@@ -159,13 +169,13 @@ export default function AISettingsPage() {
                     <p className="text-xs text-green-400">Free tier</p>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-sm">Google's AI model</p>
+                <p className="text-muted-foreground text-sm">Google&apos;s Gemini models</p>
               </button>
 
-              {/* OpenAI */}
               <button
+                type="button"
                 onClick={() => setSelectedProvider('openai')}
-                className={`p-6 rounded-2xl border-2 transition-all ${
+                className={`p-6 rounded-2xl border-2 text-left transition-all ${
                   selectedProvider === 'openai'
                     ? 'border-primary bg-primary/10'
                     : 'border-border/50 hover:border-border bg-muted/20'
@@ -177,16 +187,16 @@ export default function AISettingsPage() {
                   </div>
                   <div>
                     <h3 className="text-foreground font-bold">OpenAI</h3>
-                    <p className="text-xs text-amber-400">Paid</p>
+                    <p className="text-xs text-amber-400">API key</p>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-sm">GPT-4 model</p>
+                <p className="text-muted-foreground text-sm">GPT-4o & GPT-4o-mini</p>
               </button>
 
-              {/* Claude */}
               <button
+                type="button"
                 onClick={() => setSelectedProvider('claude')}
-                className={`p-6 rounded-2xl border-2 transition-all ${
+                className={`p-6 rounded-2xl border-2 text-left transition-all ${
                   selectedProvider === 'claude'
                     ? 'border-primary bg-primary/10'
                     : 'border-border/50 hover:border-border bg-muted/20'
@@ -198,15 +208,14 @@ export default function AISettingsPage() {
                   </div>
                   <div>
                     <h3 className="text-foreground font-bold">Claude</h3>
-                    <p className="text-xs text-amber-400">Paid</p>
+                    <p className="text-xs text-amber-400">API key</p>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-sm">Anthropic's AI</p>
+                <p className="text-muted-foreground text-sm">Anthropic Claude models</p>
               </button>
             </div>
           </div>
 
-          {/* API Key Input */}
           <div className="mb-6">
             <Label htmlFor="apiKey" className="text-foreground text-lg mb-2 block">
               API Key
@@ -228,16 +237,15 @@ export default function AISettingsPage() {
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            
-            {/* Get API Key Links */}
+
             <div className="mt-3">
               <a
                 href={
                   selectedProvider === 'gemini'
                     ? 'https://aistudio.google.com/app/apikey'
                     : selectedProvider === 'openai'
-                    ? 'https://platform.openai.com/api-keys'
-                    : 'https://console.anthropic.com/settings/keys'
+                      ? 'https://platform.openai.com/api-keys'
+                      : 'https://console.anthropic.com/settings/keys'
                 }
                 target="_blank"
                 rel="noopener noreferrer"
@@ -249,7 +257,6 @@ export default function AISettingsPage() {
             </div>
           </div>
 
-          {/* Test Result */}
           {testResult && (
             <div
               className={`mb-6 p-4 rounded-lg flex items-center gap-3 ${
@@ -269,8 +276,7 @@ export default function AISettingsPage() {
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button
               onClick={handleTestKey}
               disabled={!apiKey.trim() || isTesting}
@@ -303,28 +309,37 @@ export default function AISettingsPage() {
                 'Save Settings'
               )}
             </Button>
+            {currentSettings && (
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleRemoveKey}
+                disabled={isSaving}
+              >
+                <Trash2 className="w-4 h-4 mr-1.5" />
+                Clear Key
+              </Button>
+            )}
           </div>
 
-          {/* Current Status */}
-          {currentSettings && currentSettings.isValid && (
+          {currentSettings && (
             <div className="mt-6 pt-6 border-t border-border/50">
               <p className="text-muted-foreground text-sm">
-                ✅ Connected to {currentSettings.provider} •{' '}
-                {currentSettings.lastTested &&
-                  `Last tested ${new Date(currentSettings.lastTested).toLocaleString()}`}
+                Connected to <strong className="capitalize">{currentSettings.provider}</strong>
+                {currentSettings.lastTested
+                  ? ` • Last updated ${new Date(currentSettings.lastTested).toLocaleString()}`
+                  : ''}
               </p>
             </div>
           )}
         </Card>
 
-        {/* Info Card */}
-        <Card className="bg-primary/10 border-primary/30 backdrop-blur-xl p-6 rounded-2xl mt-6">
-          <h3 className="text-foreground font-bold mb-2">🔒 Security & Privacy</h3>
+        <Card className="bg-card border-border p-6 rounded-2xl mt-6">
+          <h3 className="text-foreground font-bold mb-2">Security & Privacy</h3>
           <ul className="text-muted-foreground text-sm space-y-1">
-            <li>• Your API key is encrypted before being stored</li>
-            <li>• Keys are stored securely in your Firebase account</li>
-            <li>• We never share your API key with third parties</li>
-            <li>• You can delete your key at any time</li>
+            <li>• Your API key is encrypted with AES-GCM before leaving your browser.</li>
+            <li>• Encrypted credentials are stored privately under your signed-in account.</li>
+            <li>• You can remove or rotate your key at any time using Clear Key.</li>
           </ul>
         </Card>
       </div>

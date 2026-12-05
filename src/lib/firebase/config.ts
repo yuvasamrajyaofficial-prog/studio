@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
-import { getStorage, type FirebaseStorage } from 'firebase/storage';
+import type { FirebaseStorage } from 'firebase/storage';
 import { firebaseConfig as fallbackFirebaseConfig } from '@/firebase/config';
 
 const firebaseConfig = {
@@ -21,15 +21,13 @@ const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projec
 
 let app: FirebaseApp | undefined;
 let authInstance: Auth | undefined;
-let storageInstance: FirebaseStorage | undefined;
 
-// Firebase client SDKs (Auth & Storage) only run in the browser; keeping them out of SSR/Workers
-// prevents server-side isolate initialization issues while preserving Cloudflare D1 data paths.
+// Firebase client SDK (Auth only) runs solely in the browser; keeping it out of SSR/Workers
+// prevents server-side isolate initialization issues while storage & data live on Cloudflare KV/D1.
 if (isBrowser && hasFirebaseConfig) {
   try {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     authInstance = getAuth(app);
-    storageInstance = getStorage(app);
   } catch (error) {
     console.error('Failed to initialize Firebase client SDK:', error);
   }
@@ -37,6 +35,6 @@ if (isBrowser && hasFirebaseConfig) {
 
 export const auth = authInstance as Auth;
 export const db = undefined as unknown as Firestore;
-export const storage = storageInstance as FirebaseStorage;
+export const storage = undefined as unknown as FirebaseStorage;
 
 export default app as FirebaseApp;

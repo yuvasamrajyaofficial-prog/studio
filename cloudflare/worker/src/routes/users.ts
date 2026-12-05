@@ -251,6 +251,64 @@ export async function handleUsersRoute(
       await env.DB.prepare(`UPDATE users SET ${updates.join(', ')} WHERE uid = ?`).bind(...params).run();
       return jsonResponse({ success: true });
     }
+
+    if (method === 'DELETE') {
+      const { results: assets } = await env.DB.prepare(
+        'SELECT kv_key FROM storage_assets WHERE owner_uid = ?'
+      )
+        .bind(uid)
+        .all<{ kv_key: string }>();
+      for (const a of assets) {
+        await env.KV.delete(a.kv_key);
+      }
+
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM storage_assets WHERE owner_uid = ?').bind(uid),
+        env.DB.prepare('DELETE FROM reading_progress WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM bookmarks WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM sadhana_logs WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM user_ai_settings WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM ai_messages WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM ai_chats WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM post_likes WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM comments WHERE author_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM posts WHERE author_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM users WHERE uid = ?').bind(uid),
+      ]);
+      return jsonResponse({ success: true });
+    }
+  }
+
+  // Export all user data: GET /api/users/:uid/export
+  const exportMatch = path.match(/^\/api\/users\/([^/]+)\/export$/);
+  if (exportMatch && method === 'GET') {
+    if (!authUser) return errorResponse('Unauthorized', 401);
+    const uid = decodeURIComponent(exportMatch[1]);
+    const isSelf = authUser.uid === uid;
+    const isAdmin = isSelf ? false : await isUserAdmin(authUser.uid, authUser.email, env);
+    if (!isSelf && !isAdmin) return errorResponse('Forbidden', 403);
+
+    const [userRow, progressRes, bookmarksRes, sadhanaRes, chatsRes, postsRes, commentsRes] =
+      await Promise.all([
+        env.DB.prepare('SELECT * FROM users WHERE uid = ?').bind(uid).first<UserRow>(),
+        env.DB.prepare('SELECT * FROM reading_progress WHERE user_id = ?').bind(uid).all(),
+        env.DB.prepare('SELECT * FROM bookmarks WHERE user_id = ?').bind(uid).all(),
+        env.DB.prepare('SELECT * FROM sadhana_logs WHERE user_id = ? ORDER BY log_date DESC').bind(uid).all(),
+        env.DB.prepare('SELECT * FROM ai_chats WHERE user_id = ? ORDER BY updated_at DESC').bind(uid).all(),
+        env.DB.prepare('SELECT * FROM posts WHERE author_id = ? ORDER BY created_at DESC').bind(uid).all(),
+        env.DB.prepare('SELECT * FROM comments WHERE author_id = ? ORDER BY created_at DESC').bind(uid).all(),
+      ]);
+
+    return jsonResponse({
+      exportedAt: new Date().toISOString(),
+      profile: userRow ? mapUserRow(userRow) : null,
+      readingProgress: progressRes.results,
+      bookmarks: bookmarksRes.results,
+      sadhanaLogs: sadhanaRes.results,
+      aiChats: chatsRes.results,
+      communityPosts: postsRes.results,
+      comments: commentsRes.results,
+    });
   }
 
   // Increment a stat or award karma: /api/users/:uid/stat and /api/users/:uid/karma

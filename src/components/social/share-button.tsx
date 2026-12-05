@@ -8,8 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Share2, Link as LinkIcon, Twitter, Facebook, MessageCircle, Check } from "lucide-react";
+import { Share2, Link as LinkIcon, Twitter, Facebook, MessageCircle, Check, Smartphone } from "lucide-react";
 import { toast } from "sonner";
+import { isNativeApp, openExternalUrl, shareContent } from "@/lib/capacitor/native";
 
 interface ShareButtonProps {
   title: string;
@@ -43,35 +44,33 @@ export function ShareButton({ title, text, url, hashtags, className }: ShareButt
     if (hashtags && hashtags.length > 0) {
       twitterUrl.searchParams.append("hashtags", hashtags.join(","));
     }
-    window.open(twitterUrl.toString(), "_blank", "width=600,height=400");
+    void openExternalUrl(twitterUrl.toString());
   };
 
   const handleFacebookShare = () => {
     const facebookUrl = new URL("https://www.facebook.com/sharer/sharer.php");
     facebookUrl.searchParams.append("u", shareUrl);
-    window.open(facebookUrl.toString(), "_blank", "width=600,height=400");
+    void openExternalUrl(facebookUrl.toString());
   };
 
   const handleWhatsAppShare = () => {
     const whatsappUrl = new URL("https://wa.me/");
     whatsappUrl.searchParams.append("text", `${shareText} ${shareUrl}`);
-    window.open(whatsappUrl.toString(), "_blank");
+    void openExternalUrl(whatsappUrl.toString());
   };
 
   const handleNativeShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title,
-          text: shareText,
-          url: shareUrl,
-        });
-      } catch (error) {
-        // User cancelled or share failed
-        console.log("Share cancelled");
-      }
-    }
+    await shareContent({ title, text: shareText, url: shareUrl });
   };
+
+  if (isNativeApp()) {
+    return (
+      <Button variant="outline" size="sm" className={className} onClick={handleNativeShare}>
+        <Smartphone className="w-4 h-4 mr-2" />
+        Share
+      </Button>
+    );
+  }
 
   return (
     <DropdownMenu>

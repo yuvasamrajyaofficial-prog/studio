@@ -4,7 +4,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Bot, User, ThumbsUp, ThumbsDown, Copy, RotateCcw, Volume2, Pause, Play, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
-import { generateVerseAudioAction } from '@/app/actions';
+import { generateVerseAudioAction } from '@/lib/ai/ai-actions';
 import { toast } from 'sonner';
 
 interface Message {

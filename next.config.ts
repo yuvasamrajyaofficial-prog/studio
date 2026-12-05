@@ -1,9 +1,12 @@
 import type {NextConfig} from 'next';
 
-const nextConfig = {
-  /* config options here */
+const isCapacitorBuild = process.env.CAPACITOR_BUILD === '1';
+
+const nextConfig: NextConfig = {
+  ...(isCapacitorBuild ? { output: 'export' as const } : {}),
   turbopack: {},
   images: {
+    ...(isCapacitorBuild ? { unoptimized: true } : {}),
     remotePatterns: [
       {
         protocol: 'https',

@@ -79,3 +79,27 @@ export async function incrementUserStat(
     console.error('Failed to increment user stat:', error);
   }
 }
+
+export async function checkSoulIdExists(shortId: string): Promise<boolean> {
+  try {
+    const res = await cfFetch<{ exists: boolean }>(
+      `/api/users/soul-id-exists?shortId=${encodeURIComponent(shortId)}`
+    );
+    return Boolean(res.exists);
+  } catch {
+    return false;
+  }
+}
+
+export async function exportUserData(userId: string): Promise<Record<string, unknown>> {
+  return cfFetch<Record<string, unknown>>(`/api/users/${encodeURIComponent(userId)}/export`, {
+    requireAuth: true,
+  });
+}
+
+export async function deleteUserAccountData(userId: string): Promise<void> {
+  await cfFetch(`/api/users/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    requireAuth: true,
+  });
+}
