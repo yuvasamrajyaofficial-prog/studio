@@ -1,6 +1,26 @@
 import type { AuthUser, Env } from '../types';
 import { isUserAdmin } from '../auth';
-import { CORS_HEADERS, errorResponse, jsonResponse, readJsonBody, safeJsonParse } from '../utils';
+import { assertUploadAllowed, normalizeContentType, servedFileHeaders } from '../files';
+import { CORS_HEADERS, errorResponse, jsonResponse, readJsonBody, requireJsonBody, safeJsonParse } from '../utils';
+import {
+  COMMENT_CONTENT_TYPES,
+  LIMITS,
+  REPORT_TARGET_TYPES,
+  oneOf,
+  requiredString,
+  tagList,
+} from '../validation';
+
+/** Display identity for community content, taken from the stored profile (falls back to the token). */
+async function authorIdentity(env: Env, user: AuthUser): Promise<{ name: string; photo: string | null }> {
+  const row = await env.DB.prepare('SELECT display_name, photo_url FROM users WHERE uid = ?')
+    .bind(user.uid)
+    .first<{ display_name: string | null; photo_url: string | null }>();
+  return {
+    name: (row?.display_name || user.name || 'Seeker').slice(0, LIMITS.displayName),
+    photo: row?.photo_url || user.picture || null,
+  };
+}
 
 function mapBlog(row: Record<string, any>) {
   return {
@@ -150,7 +170,9 @@ export async function handleContentRoute(
     const conditions: string[] = [];
     const params: unknown[] = [];
 
-    if (!includeAll) {
+    // Drafts are only visible to admins (the CMS passes ?all=1).
+    const canSeeDrafts = includeAll && authUser !== null && (await isUserAdmin(authUser, env));
+    if (!canSeeDrafts) {
       conditions.push('published = 1');
     }
     if (scriptureId) {
@@ -168,7 +190,7 @@ export async function handleContentRoute(
 
   if (path === '/api/blogs' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const body = await readJsonBody<Record<string, any>>(request);
     if (!body?.title || !body?.content) return errorResponse('Missing title or content', 400);
     const id = body.slug || body.id || crypto.randomUUID();
@@ -202,11 +224,14 @@ export async function handleContentRoute(
         .bind(idOrSlug, idOrSlug)
         .first<Record<string, any>>();
       if (!row) return errorResponse('Blog not found', 404);
+      if (!row.published && !(authUser && (await isUserAdmin(authUser, env)))) {
+        return errorResponse('Blog not found', 404);
+      }
       return jsonResponse({ blog: mapBlog(row) });
     }
     if (method === 'PATCH') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       const body = await readJsonBody<Record<string, any>>(request);
       if (!body) return errorResponse('Invalid JSON', 400);
       await env.DB.prepare(
@@ -245,7 +270,7 @@ export async function handleContentRoute(
     }
     if (method === 'DELETE') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       await env.DB.prepare('DELETE FROM blogs WHERE id = ? OR slug = ?').bind(idOrSlug, idOrSlug).run();
       return jsonResponse({ success: true });
     }
@@ -270,7 +295,7 @@ export async function handleContentRoute(
 
   if (path === '/api/wisdom' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const body = await readJsonBody<Record<string, any>>(request);
     if (!body?.quote || !body?.publishDate) return errorResponse('Missing quote or publishDate', 400);
     const id = crypto.randomUUID();
@@ -294,7 +319,7 @@ export async function handleContentRoute(
   const wisdomMatch = path.match(/^\/api\/wisdom\/([^/]+)$/);
   if (wisdomMatch) {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const id = decodeURIComponent(wisdomMatch[1]);
     if (method === 'PATCH') {
       const body = await readJsonBody<Record<string, any>>(request);
@@ -346,21 +371,17 @@ export async function handleContentRoute(
 
   if (path === '/api/posts' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    const body = await readJsonBody<Record<string, any>>(request);
-    if (!body?.content) return errorResponse('Missing content', 400);
+    const body = await requireJsonBody(request);
+    const content = requiredString(body.content, 'content', { max: LIMITS.postContent });
+    const tags = tagList(body.tags);
+    // Author name/photo come from the stored profile, never the request (prevents impersonation).
+    const author = await authorIdentity(env, authUser);
     const id = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO posts (id, author_id, author_name, author_photo, content, tags_json)
        VALUES (?, ?, ?, ?, ?, ?)`
     )
-      .bind(
-        id,
-        authUser.uid,
-        body.authorName || authUser.name || 'Seeker',
-        body.authorPhoto || authUser.picture || null,
-        body.content,
-        JSON.stringify(body.tags || [])
-      )
+      .bind(id, authUser.uid, author.name, author.photo, content, JSON.stringify(tags))
       .run();
     return jsonResponse({ success: true, id });
   }
@@ -374,12 +395,14 @@ export async function handleContentRoute(
       .first<{ author_id: string }>();
     if (!existing) return errorResponse('Post not found', 404);
     const canModify =
-      existing.author_id === authUser.uid || (await isUserAdmin(authUser.uid, authUser.email, env));
+      existing.author_id === authUser.uid || (await isUserAdmin(authUser, env));
     if (!canModify) return errorResponse('Forbidden', 403);
 
     if (method === 'PATCH') {
-      const body = await readJsonBody<{ content?: string; tags?: string[] }>(request);
-      if (!body) return errorResponse('Invalid JSON', 400);
+      const body = await requireJsonBody(request);
+      const content =
+        body.content === undefined ? null : requiredString(body.content, 'content', { max: LIMITS.postContent });
+      const tags = body.tags === undefined ? null : JSON.stringify(tagList(body.tags));
       await env.DB.prepare(
         `UPDATE posts SET
            content = COALESCE(?, content),
@@ -387,7 +410,7 @@ export async function handleContentRoute(
            updated_at = datetime('now')
          WHERE id = ?`
       )
-        .bind(body.content ?? null, body.tags ? JSON.stringify(body.tags) : null, postId)
+        .bind(content, tags, postId)
         .run();
       return jsonResponse({ success: true });
     }
@@ -412,6 +435,8 @@ export async function handleContentRoute(
       return jsonResponse({ liked: Boolean(row) });
     }
     if (method === 'POST') {
+      const post = await env.DB.prepare('SELECT id FROM posts WHERE id = ?').bind(postId).first();
+      if (!post) return errorResponse('Post not found', 404);
       const existing = await env.DB.prepare('SELECT user_id FROM post_likes WHERE user_id = ? AND post_id = ?')
         .bind(authUser.uid, postId)
         .first();
@@ -449,10 +474,15 @@ export async function handleContentRoute(
 
   if (path === '/api/comments' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    const body = await readJsonBody<Record<string, any>>(request);
-    const contentId = body?.contentId || body?.postId;
-    const contentType = body?.contentType || 'post';
-    if (!contentId || !body?.content) return errorResponse('Missing contentId or content', 400);
+    const body = await requireJsonBody(request);
+    const contentId = requiredString(body.contentId ?? body.postId, 'contentId', { max: 128 });
+    const contentType = oneOf(body.contentType ?? 'post', 'contentType', COMMENT_CONTENT_TYPES);
+    const content = requiredString(body.content, 'content', { max: LIMITS.commentContent });
+    if (contentType === 'post') {
+      const post = await env.DB.prepare('SELECT id FROM posts WHERE id = ?').bind(contentId).first();
+      if (!post) return errorResponse('Post not found', 404);
+    }
+    const author = await authorIdentity(env, authUser);
     const id = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO comments (id, content_id, content_type, author_id, author_name, author_photo, content)
@@ -463,9 +493,9 @@ export async function handleContentRoute(
         contentId,
         contentType,
         authUser.uid,
-        body.authorName || authUser.name || 'Seeker',
-        body.authorPhoto || authUser.picture || null,
-        body.content
+        author.name,
+        author.photo,
+        content
       )
       .run();
     if (contentType === 'post') {
@@ -487,7 +517,7 @@ export async function handleContentRoute(
       .first<{ author_id: string; content_id: string; content_type: string }>();
     if (!existing) return errorResponse('Comment not found', 404);
     const canDelete =
-      existing.author_id === authUser.uid || (await isUserAdmin(authUser.uid, authUser.email, env));
+      existing.author_id === authUser.uid || (await isUserAdmin(authUser, env));
     if (!canDelete) return errorResponse('Forbidden', 403);
 
     await env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(commentId).run();
@@ -501,7 +531,7 @@ export async function handleContentRoute(
 
   if (path === '/api/reports' && method === 'GET') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const status = url.searchParams.get('status') || 'pending';
     const { results } = await env.DB.prepare(
       'SELECT * FROM reports WHERE status = ? ORDER BY created_at DESC'
@@ -526,8 +556,22 @@ export async function handleContentRoute(
 
   if (path === '/api/reports' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    const body = await readJsonBody<Record<string, any>>(request);
-    if (!body?.targetId || !body?.reason) return errorResponse('Missing targetId or reason', 400);
+    const body = await requireJsonBody(request);
+    const targetType = oneOf(body.targetType ?? 'post', 'targetType', REPORT_TARGET_TYPES);
+    const targetId = requiredString(body.targetId, 'targetId', { max: 128 });
+    const reason = requiredString(body.reason, 'reason', { max: LIMITS.reportReason });
+    // Snapshot the reported content from the database, not from the reporter's request.
+    const target =
+      targetType === 'post'
+        ? await env.DB.prepare('SELECT id, content, author_name FROM posts WHERE id = ?').bind(targetId).first<{ id: string; content: string; author_name: string }>()
+        : await env.DB.prepare('SELECT content_id AS id, content, author_name FROM comments WHERE id = ?').bind(targetId).first<{ id: string; content: string; author_name: string }>();
+    if (!target) return errorResponse(`${targetType === 'post' ? 'Post' : 'Comment'} not found`, 404);
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM reports WHERE reported_by = ? AND target_type = ? AND target_id = ? AND status = 'pending'"
+    )
+      .bind(authUser.uid, targetType, targetId)
+      .first();
+    if (duplicate) return jsonResponse({ success: true, id: (duplicate as { id: string }).id, duplicate: true });
     const id = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO reports (id, target_type, target_id, post_id, content, author_name, reported_by, reason, status)
@@ -535,13 +579,13 @@ export async function handleContentRoute(
     )
       .bind(
         id,
-        body.targetType || 'post',
-        body.targetId,
-        body.postId || body.targetId,
-        String(body.content || '').slice(0, 150),
-        body.authorName || 'Unknown',
+        targetType,
+        targetId,
+        targetType === 'post' ? targetId : target.id,
+        String(target.content || '').slice(0, 150),
+        target.author_name || 'Unknown',
         authUser.uid,
-        body.reason
+        reason
       )
       .run();
     return jsonResponse({ success: true, id });
@@ -550,14 +594,17 @@ export async function handleContentRoute(
   const reportMatch = path.match(/^\/api\/reports\/([^/]+)$/);
   if (reportMatch && method === 'PATCH') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const reportId = decodeURIComponent(reportMatch[1]);
-    const body = await readJsonBody<{ action: 'dismiss' | 'resolve'; targetType?: string; targetId?: string }>(request);
-    if (!body) return errorResponse('Invalid JSON', 400);
+    const body = await requireJsonBody<{ action: 'dismiss' | 'resolve'; targetType?: string; targetId?: string }>(request);
+    oneOf(body.action, 'action', ['dismiss', 'resolve'] as const);
     if (body.action === 'resolve' && body.targetId) {
       if (body.targetType === 'comment') {
         await env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(body.targetId).run();
       } else {
+        await env.DB.prepare("DELETE FROM comments WHERE content_id = ? AND content_type = 'post'")
+          .bind(body.targetId)
+          .run();
         await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(body.targetId).run();
       }
     }
@@ -587,7 +634,7 @@ export async function handleContentRoute(
 
   if (path === '/api/media' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const body = await readJsonBody<Record<string, any>>(request);
     if (!body?.title || !body?.fileUrl) return errorResponse('Missing title or fileUrl', 400);
 
@@ -632,7 +679,7 @@ export async function handleContentRoute(
   // Upload binary PDF/media directly into Cloudflare KV (up to 24 MiB) + optional Book creation
   if (path === '/api/media/upload' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
 
     let form: FormData;
     try {
@@ -647,16 +694,10 @@ export async function handleContentRoute(
     }
 
     const fileObj = fileEntry as unknown as File;
-    const maxBytes = 24 * 1024 * 1024; // KV limit is 25 MiB per key
-    if (fileObj.size <= 0) {
-      return errorResponse('Uploaded file is empty', 400);
-    }
-    if (fileObj.size > maxBytes) {
-      return errorResponse(
-        'File exceeds Cloudflare KV 24 MiB direct upload limit. Please host larger files externally and attach via PDF URL.',
-        413
-      );
-    }
+    // Some browsers send PDFs with an empty MIME type; fall back to the extension.
+    const declaredType =
+      normalizeContentType(fileObj.type) || (fileObj.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : '');
+    const contentType = await assertUploadAllowed(fileObj, true, declaredType);
 
     const title = String(form.get('title') || fileObj.name.replace(/\.[^.]+$/, '') || 'Book PDF').trim();
     const description = String(form.get('description') || '').trim();
@@ -676,8 +717,6 @@ export async function handleContentRoute(
 
     const id = crypto.randomUUID();
     const kvKey = `pdf:${id}`;
-    const contentType =
-      fileObj.type || (fileObj.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
 
     const buffer = await fileObj.arrayBuffer();
     await env.KV.put(kvKey, buffer, {
@@ -745,11 +784,9 @@ export async function handleContentRoute(
       const contentType =
         kvEntry.metadata?.contentType ||
         (row.file_type === 'pdf' ? 'application/pdf' : 'application/octet-stream');
-      const safeFileName = (kvEntry.metadata?.fileName || row.file_name || 'book.pdf').replace(/"/g, '');
       const baseHeaders: Record<string, string> = {
         ...CORS_HEADERS,
-        'Content-Type': contentType,
-        'Content-Disposition': `inline; filename="${safeFileName}"`,
+        ...servedFileHeaders(contentType, kvEntry.metadata?.fileName || row.file_name || 'book.pdf'),
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'public, max-age=86400',
       };
@@ -795,13 +832,14 @@ export async function handleContentRoute(
       for (const [k, v] of Object.entries(CORS_HEADERS)) {
         proxyHeaders.set(k, v);
       }
-      if (row.file_type === 'pdf' && !proxyHeaders.get('Content-Type')?.includes('pdf')) {
-        proxyHeaders.set('Content-Type', 'application/pdf');
+      const upstreamType =
+        row.file_type === 'pdf' && !proxyHeaders.get('Content-Type')?.includes('pdf')
+          ? 'application/pdf'
+          : proxyHeaders.get('Content-Type') || 'application/octet-stream';
+      for (const [k, v] of Object.entries(servedFileHeaders(upstreamType, row.file_name || 'book.pdf'))) {
+        proxyHeaders.set(k, v);
       }
-      proxyHeaders.set(
-        'Content-Disposition',
-        `inline; filename="${(row.file_name || 'book.pdf').replace(/"/g, '')}"`
-      );
+      proxyHeaders.delete('Set-Cookie');
       return new Response(method === 'HEAD' ? null : upstream.body, {
         status: upstream.status,
         headers: proxyHeaders,
@@ -814,7 +852,7 @@ export async function handleContentRoute(
   const mediaMatch = path.match(/^\/api\/media\/([^/]+)$/);
   if (mediaMatch) {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const id = decodeURIComponent(mediaMatch[1]);
     if (method === 'PATCH') {
       const body = await readJsonBody<Record<string, any>>(request);
@@ -873,7 +911,7 @@ export async function handleContentRoute(
     }
     if (method === 'PATCH' || method === 'POST') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       const body = await readJsonBody<Record<string, any>>(request);
       if (!body) return errorResponse('Invalid JSON', 400);
       const existingRow = await env.DB.prepare('SELECT value_json FROM system_config WHERE key = ?')

@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { Card } from "@/components/ui/card";
-import { ADMIN_EMAILS } from "@/lib/admin-config";
+import { isAdminProfile } from "@/lib/admin-config";
 import { ScripturesCarousel } from "@/components/home/scriptures-carousel";
 import { DailyWisdom } from "@/components/home/daily-wisdom";
 import { HowItWorks } from "@/components/home/how-it-works";
@@ -29,10 +29,8 @@ import { Newsletter } from "@/components/home/newsletter";
 import { JsonLd } from "@/components/seo/json-ld";
 
 export default function HomePage() {
-  const { user } = useAuth();
-  const isAdmin = Boolean(
-    user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase()),
-  );
+  const { user, userProfile } = useAuth();
+  const isAdmin = Boolean(user && isAdminProfile(userProfile));
 
   const mobileActions = [
     {

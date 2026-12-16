@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
@@ -29,13 +29,18 @@ jobs:
           npx tsc --noEmit
           npx tsc -p cloudflare/worker/tsconfig.json --noEmit
 
-      - name: Apply D1 schema migrations (idempotent)
+      - name: Worker tests
+        run: npm run test:worker
+
+      # Applies only migrations not yet recorded in the d1_migrations table.
+      # Add schema changes as new numbered files in cloudflare/worker/migrations/.
+      - name: Apply D1 migrations
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: cloudflare/worker
-          command: d1 execute malola-db --remote --file=../schema.sql
+          command: d1 migrations apply malola-db --remote
 
       - name: Deploy malola-api Worker
         uses: cloudflare/wrangler-action@v3

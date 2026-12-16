@@ -1,25 +1,22 @@
 import { cfFetch } from '@/lib/cloudflare/client';
 
-export const KARMA_REWARDS = {
-  SADHANA_COMPLETE: 25,
-  SCRIPTURE_CHAPTER_READ: 50,
-  POST_CREATED: 15,
-  COMMENT_CREATED: 10,
-  SOUL_ID_GENERATED: 100,
-};
+/**
+ * Actions the server rewards. The server owns the point values (cloudflare/worker/src/routes/users.ts
+ * KARMA_RULES); the client only names the action. Sadhana karma is granted by the check-in endpoint.
+ */
+export type KarmaAction = 'SOUL_ID_GENERATED';
 
-export async function awardKarmaPoints(userId: string, points: number, reason: string) {
-  if (!userId || points <= 0) return;
+export async function claimKarmaReward(userId: string, action: KarmaAction) {
+  if (!userId) return;
 
   try {
-    await cfFetch(`/api/users/${encodeURIComponent(userId)}/karma`, {
-      method: 'POST',
-      body: { points, action: reason },
-      requireAuth: true,
-    });
-    return { success: true, pointsAwarded: points, reason };
+    const res = await cfFetch<{ pointsAwarded: number; alreadyAwarded?: boolean }>(
+      `/api/users/${encodeURIComponent(userId)}/karma`,
+      { method: 'POST', body: { action }, requireAuth: true }
+    );
+    return { success: true, pointsAwarded: res.pointsAwarded, alreadyAwarded: Boolean(res.alreadyAwarded) };
   } catch (error) {
-    console.error(`Failed to award karma to ${userId}:`, error);
+    console.error(`Failed to claim karma reward ${action}:`, error);
     return { success: false, error };
   }
 }

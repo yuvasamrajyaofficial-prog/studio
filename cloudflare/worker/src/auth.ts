@@ -1,4 +1,5 @@
 import type { AuthUser, Env } from './types';
+import { HttpError } from './utils';
 
 const GOOGLE_JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -19,6 +20,7 @@ interface FirebaseJwtPayload {
   sub?: string;
   user_id?: string;
   email?: string;
+  email_verified?: boolean;
   name?: string;
   picture?: string;
   exp?: number;
@@ -147,11 +149,13 @@ export async function verifyFirebaseToken(request: Request, env: Env): Promise<A
   return {
     uid,
     email: payload.email || '',
+    emailVerified: payload.email_verified === true,
     name: payload.name,
     picture: payload.picture,
   };
 }
 
+/** True when the email is in ADMIN_EMAIL. Callers must only pass a VERIFIED email (see isUserAdmin). */
 export function isConfiguredAdminEmail(email: string | undefined, env: Env): boolean {
   if (!email || !env.ADMIN_EMAIL) return false;
   const target = email.trim().toLowerCase();
@@ -161,12 +165,38 @@ export function isConfiguredAdminEmail(email: string | undefined, env: Env): boo
     .includes(target);
 }
 
-export async function isUserAdmin(uid: string, email: string, env: Env): Promise<boolean> {
-  if (isConfiguredAdminEmail(email, env)) {
+/** Admin by configured email: only for tokens whose email Google/Firebase has verified. */
+export function isVerifiedAdminEmail(user: AuthUser, env: Env): boolean {
+  return user.emailVerified && isConfiguredAdminEmail(user.email, env);
+}
+
+/**
+ * The single source of truth for admin rights. Route guards and the profile endpoint
+ * (which the UI reads) both derive from this function.
+ */
+export async function isUserAdmin(user: AuthUser, env: Env): Promise<boolean> {
+  if (isVerifiedAdminEmail(user, env)) {
     return true;
   }
   const row = await env.DB.prepare('SELECT role, is_admin FROM users WHERE uid = ?')
-    .bind(uid)
+    .bind(user.uid)
     .first<{ role?: string; is_admin?: number }>();
   return row?.role === 'admin' || row?.is_admin === 1;
+}
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * Suspended accounts may still read, export their data and delete their own account,
+ * but cannot create or change anything else. Throws 403 ACCOUNT_SUSPENDED.
+ */
+export async function assertAccountMayWrite(user: AuthUser, env: Env, method: string, path: string): Promise<void> {
+  if (!MUTATING_METHODS.has(method)) return;
+  if (method === 'DELETE' && path === `/api/users/${encodeURIComponent(user.uid)}`) return;
+  const row = await env.DB.prepare('SELECT status FROM users WHERE uid = ?')
+    .bind(user.uid)
+    .first<{ status?: string }>();
+  if (row?.status === 'suspended') {
+    throw new HttpError(403, 'This account is suspended', 'ACCOUNT_SUSPENDED');
+  }
 }
