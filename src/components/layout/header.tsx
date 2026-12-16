@@ -15,13 +15,13 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAuth } from "@/contexts/auth-context";
-import { ADMIN_EMAILS } from "@/lib/admin-config";
+import { isAdminProfile } from "@/lib/admin-config";
 import { BackButton } from "../ui/back-button";
 import { cn } from "@/lib/utils";
 
 export function Header() {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const isHome = pathname === "/";
   const [isOpen, setIsOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
@@ -53,9 +53,7 @@ export function Header() {
     { href: "/blogs", label: "Blogs", showHomeIcon: false },
   ];
 
-  const isAdmin = Boolean(
-    user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase()),
-  );
+  const isAdmin = Boolean(user && isAdminProfile(userProfile));
 
   return (
     <header

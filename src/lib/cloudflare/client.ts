@@ -128,6 +128,33 @@ export function invalidateCfCache(prefix?: string): void {
   }
 }
 
+/**
+ * Error thrown by cfFetch for any non-2xx response. `code` mirrors the API's machine-readable
+ * error code (VALIDATION_ERROR, ACCOUNT_SUSPENDED, RATE_LIMITED, ...); `message` is safe to show.
+ */
+export class CfApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code: string,
+    public readonly requestId?: string
+  ) {
+    super(message);
+    this.name = 'CfApiError';
+  }
+}
+
+/** Human-friendly text for an error thrown by cfFetch (or anything else). */
+export function describeApiError(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  if (error instanceof CfApiError) {
+    if (error.code === 'ACCOUNT_SUSPENDED') return 'Your account is suspended. Contact support if you think this is a mistake.';
+    if (error.code === 'RATE_LIMITED') return 'Too many attempts. Please wait a minute and try again.';
+    if (error.status >= 500) return fallback;
+    return error.message;
+  }
+  return fallback;
+}
+
 export interface CfFetchOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   requireAuth?: boolean;
@@ -185,13 +212,15 @@ export async function cfFetch<T = any>(path: string, options: CfFetchOptions = {
 
     if (!response.ok) {
       let errMsg = `Request failed with status ${response.status}`;
+      let errCode = 'HTTP_' + response.status;
       try {
-        const errJson = (await response.json()) as { error?: string };
+        const errJson = (await response.json()) as { error?: string; code?: string };
         if (errJson?.error) errMsg = errJson.error;
+        if (errJson?.code) errCode = errJson.code;
       } catch {
         // keep status message
       }
-      throw new Error(errMsg);
+      throw new CfApiError(errMsg, response.status, errCode, response.headers.get('X-Request-Id') || undefined);
     }
 
     const payload = (await response.json()) as T;

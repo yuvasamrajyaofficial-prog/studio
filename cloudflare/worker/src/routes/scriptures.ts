@@ -167,7 +167,7 @@ export async function handleScripturesRoute(
   // Create scripture (admin)
   if (path === '/api/scriptures' && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const body = await readJsonBody<Record<string, any>>(request);
     if (!body) return errorResponse('Invalid JSON', 400);
 
@@ -200,7 +200,7 @@ export async function handleScripturesRoute(
   const recalcMatch = path.match(/^\/api\/scriptures\/([^/]+)\/recalculate$/);
   if (recalcMatch && method === 'POST') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const scriptureId = decodeURIComponent(recalcMatch[1]);
     const counts = await recalculateCounts(env, scriptureId);
     return jsonResponse({ success: true, ...counts });
@@ -220,7 +220,7 @@ export async function handleScripturesRoute(
     }
     if (method === 'POST') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       const body = await readJsonBody<Record<string, any>>(request);
       if (!body) return errorResponse('Invalid JSON', 400);
       const num = Number(body.number || 1);
@@ -266,7 +266,7 @@ export async function handleScripturesRoute(
     }
     if (method === 'PATCH') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       const body = await readJsonBody<Record<string, any>>(request);
       if (!body) return errorResponse('Invalid JSON', 400);
       await env.DB.prepare(
@@ -289,7 +289,7 @@ export async function handleScripturesRoute(
     }
     if (method === 'DELETE') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       await env.DB.prepare('DELETE FROM chapters WHERE id = ? AND scripture_id = ?')
         .bind(chapterId, scriptureId)
         .run();
@@ -312,7 +312,7 @@ export async function handleScripturesRoute(
     }
     if (method === 'POST') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       const body = await readJsonBody<Record<string, any>>(request);
       if (!body) return errorResponse('Invalid JSON', 400);
 
@@ -373,7 +373,7 @@ export async function handleScripturesRoute(
   if (singleVerseMatch) {
     const verseId = decodeURIComponent(singleVerseMatch[1]);
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
 
     if (method === 'PATCH') {
       const body = await readJsonBody<Record<string, any>>(request);
@@ -476,7 +476,7 @@ export async function handleScripturesRoute(
     }
     if (method === 'PATCH') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       const body = await readJsonBody<Record<string, any>>(request);
       if (!body) return errorResponse('Invalid JSON', 400);
       await env.DB.prepare(
@@ -510,7 +510,7 @@ export async function handleScripturesRoute(
     }
     if (method === 'DELETE') {
       if (!authUser) return errorResponse('Unauthorized', 401);
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+      if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
       await env.DB.prepare('DELETE FROM scriptures WHERE id = ?').bind(id).run();
       return jsonResponse({ success: true });
     }

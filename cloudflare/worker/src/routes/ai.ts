@@ -1,5 +1,36 @@
 import type { AuthUser, Env } from '../types';
-import { errorResponse, jsonResponse, readJsonBody } from '../utils';
+import { HttpError, errorResponse, jsonResponse, readJsonBody, requireJsonBody } from '../utils';
+import { AI_PROVIDERS, CHAT_ROLES, LIMITS, oneOf, optionalOneOf, optionalString, requiredString } from '../validation';
+import { SEALED_PREFIX, openApiKey, sealApiKey } from '../secrets';
+
+const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+
+interface AiSettingsRow {
+  provider: string;
+  encrypted_api_key: string;
+  is_valid: number;
+  last_tested: string | null;
+}
+
+/**
+ * Settings as returned to their owner. Server-sealed keys are decrypted here (the browser needs
+ * the key to call the provider directly). Legacy client-encrypted values are passed through with
+ * `legacy: true` so the browser can decrypt them once and re-save them sealed.
+ */
+async function presentSettings(row: AiSettingsRow | null, uid: string, env: Env) {
+  if (!row) return null;
+  const base = { provider: row.provider, isValid: row.is_valid === 1, lastTested: row.last_tested };
+  if (row.encrypted_api_key.startsWith(SEALED_PREFIX)) {
+    try {
+      return { ...base, apiKey: await openApiKey(row.encrypted_api_key, uid, env.AI_KEY_ENCRYPTION_SECRET) };
+    } catch (err) {
+      if (err instanceof HttpError) throw err; // secret missing → 503
+      // Wrong secret (rotated) or corrupted value: the user must re-enter the key.
+      return { ...base, apiKey: null, isValid: false, needsReentry: true };
+    }
+  }
+  return { ...base, encryptedApiKey: row.encrypted_api_key, legacy: true };
+}
 
 export async function handleAiRoute(
   request: Request,
@@ -35,20 +66,22 @@ export async function handleAiRoute(
   }
 
   if (path === '/api/chats' && method === 'POST') {
-    const body = await readJsonBody<{ provider?: string; title?: string }>(request);
+    const body = (await readJsonBody<{ provider?: string; title?: string }>(request)) ?? {};
+    const provider = optionalOneOf(body.provider, 'provider', AI_PROVIDERS) ?? 'gemini';
+    const title = optionalString(body.title, 'title', { max: LIMITS.chatTitle }) || 'New Conversation';
     const id = `chat_${crypto.randomUUID()}`;
     await env.DB.prepare(
       'INSERT INTO ai_chats (id, user_id, provider, title, preview) VALUES (?, ?, ?, ?, ?)'
     )
-      .bind(id, authUser.uid, body?.provider || 'gemini', body?.title || 'New Conversation', '')
+      .bind(id, authUser.uid, provider, title, '')
       .run();
     const now = new Date().toISOString();
     return jsonResponse({
       chat: {
         id,
         userId: authUser.uid,
-        provider: body?.provider || 'gemini',
-        title: body?.title || 'New Conversation',
+        provider,
+        title,
         preview: '',
         createdAt: now,
         updatedAt: now,
@@ -90,11 +123,13 @@ export async function handleAiRoute(
       });
     }
     if (method === 'PATCH') {
-      const body = await readJsonBody<{ title?: string; preview?: string }>(request);
+      const body = await requireJsonBody(request);
+      const title = optionalString(body.title, 'title', { max: LIMITS.chatTitle }) ?? null;
+      const preview = optionalString(body.preview, 'preview', { max: 500 }) ?? null;
       await env.DB.prepare(
         "UPDATE ai_chats SET title = COALESCE(?, title), preview = COALESCE(?, preview), updated_at = datetime('now') WHERE id = ? AND user_id = ?"
       )
-        .bind(body?.title ?? null, body?.preview ?? null, chatId, authUser.uid)
+        .bind(title, preview, chatId, authUser.uid)
         .run();
       return jsonResponse({ success: true });
     }
@@ -114,14 +149,20 @@ export async function handleAiRoute(
       .first();
     if (!chat) return errorResponse('Chat not found', 404);
 
-    const body = await readJsonBody<{ id?: string; role: string; content: string }>(request);
-    if (!body?.role || !body?.content) return errorResponse('Missing role or content', 400);
-    const id = body.id || `msg_${crypto.randomUUID()}`;
-    await env.DB.prepare(
-      'INSERT INTO ai_messages (id, chat_id, user_id, role, content) VALUES (?, ?, ?, ?, ?)'
+    const body = await requireJsonBody(request);
+    const role = oneOf(body.role, 'role', CHAT_ROLES);
+    const content = requiredString(body.content, 'content', { max: LIMITS.chatMessage });
+    // Clients may pick the id (for optimistic UI); it must be well-formed and must not collide.
+    const clientId = typeof body.id === 'string' && CLIENT_ID_RE.test(body.id) ? body.id : null;
+    const id = clientId || `msg_${crypto.randomUUID()}`;
+    const inserted = await env.DB.prepare(
+      'INSERT INTO ai_messages (id, chat_id, user_id, role, content) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING'
     )
-      .bind(id, chatId, authUser.uid, body.role, body.content)
+      .bind(id, chatId, authUser.uid, role, content)
       .run();
+    if (Number(inserted.meta.changes ?? 1) === 0) {
+      return errorResponse('A message with this id already exists', 409);
+    }
     await env.DB.prepare("UPDATE ai_chats SET updated_at = datetime('now') WHERE id = ?")
       .bind(chatId)
       .run();
@@ -132,61 +173,47 @@ export async function handleAiRoute(
   if (feedbackMatch && method === 'POST') {
     const chatId = decodeURIComponent(feedbackMatch[1]);
     const messageId = decodeURIComponent(feedbackMatch[2]);
-    const body = await readJsonBody<{ feedback: 'up' | 'down' }>(request);
-    if (!body?.feedback) return errorResponse('Missing feedback', 400);
+    const body = await requireJsonBody(request);
+    const feedback = oneOf(body.feedback, 'feedback', ['up', 'down'] as const);
     await env.DB.prepare(
       'UPDATE ai_messages SET feedback = ? WHERE id = ? AND chat_id = ? AND user_id = ?'
     )
-      .bind(body.feedback, messageId, chatId, authUser.uid)
+      .bind(feedback, messageId, chatId, authUser.uid)
       .run();
     return jsonResponse({ success: true });
   }
 
   // --- USER AI SETTINGS ---
   if (path === '/api/ai-settings' && method === 'GET') {
-    const provider = new URL(request.url).searchParams.get('provider');
-    if (provider) {
-      const row = await env.DB.prepare(
-        'SELECT * FROM user_ai_settings WHERE user_id = ? AND provider = ?'
-      )
-        .bind(authUser.uid, provider)
-        .first<Record<string, any>>();
-      return jsonResponse({
-        settings: row
-          ? {
-              provider: row.provider,
-              encryptedApiKey: row.encrypted_api_key,
-              isValid: row.is_valid === 1,
-              lastTested: row.last_tested,
-            }
-          : null,
-      });
-    }
-    const row = await env.DB.prepare(
-      'SELECT * FROM user_ai_settings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1'
-    )
-      .bind(authUser.uid)
-      .first<Record<string, any>>();
-    return jsonResponse({
-      settings: row
-        ? {
-            provider: row.provider,
-            encryptedApiKey: row.encrypted_api_key,
-            isValid: row.is_valid === 1,
-            lastTested: row.last_tested,
-          }
-        : null,
-    });
+    const providerParam = new URL(request.url).searchParams.get('provider');
+    const row = providerParam
+      ? await env.DB.prepare(
+          'SELECT provider, encrypted_api_key, is_valid, last_tested FROM user_ai_settings WHERE user_id = ? AND provider = ?'
+        )
+          .bind(authUser.uid, oneOf(providerParam, 'provider', AI_PROVIDERS))
+          .first<AiSettingsRow>()
+      : await env.DB.prepare(
+          'SELECT provider, encrypted_api_key, is_valid, last_tested FROM user_ai_settings WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1'
+        )
+          .bind(authUser.uid)
+          .first<AiSettingsRow>();
+    return jsonResponse({ settings: await presentSettings(row, authUser.uid, env) });
   }
 
   if (path === '/api/ai-settings' && method === 'POST') {
-    const body = await readJsonBody<{
-      provider: string;
-      encryptedApiKey: string;
-      isValid?: boolean;
-    }>(request);
-    if (!body?.provider || !body?.encryptedApiKey) {
-      return errorResponse('Missing provider or encryptedApiKey', 400);
+    const body = await requireJsonBody(request);
+    const provider = oneOf(body.provider, 'provider', AI_PROVIDERS);
+    let stored: string;
+    if (body.apiKey !== undefined) {
+      const apiKey = requiredString(body.apiKey, 'apiKey', { max: LIMITS.apiKey });
+      stored = await sealApiKey(apiKey, authUser.uid, env.AI_KEY_ENCRYPTION_SECRET);
+    } else {
+      // Older app builds encrypt in the browser and send `encryptedApiKey`. Accepted so they keep
+      // working; the current web app re-saves such values sealed on the next load.
+      stored = requiredString(body.encryptedApiKey, 'encryptedApiKey', { max: 2048 });
+      if (stored.startsWith(SEALED_PREFIX)) {
+        return errorResponse('encryptedApiKey: must not use the server-sealed format', 400, 'VALIDATION_ERROR');
+      }
     }
     await env.DB.prepare(
       `INSERT INTO user_ai_settings (user_id, provider, encrypted_api_key, is_valid, last_tested, updated_at)
@@ -197,16 +224,16 @@ export async function handleAiRoute(
          last_tested = datetime('now'),
          updated_at = datetime('now')`
     )
-      .bind(authUser.uid, body.provider, body.encryptedApiKey, body.isValid === false ? 0 : 1)
+      .bind(authUser.uid, provider, stored, body.isValid === false ? 0 : 1)
       .run();
     return jsonResponse({ success: true });
   }
 
   if (path === '/api/ai-settings' && method === 'DELETE') {
-    const provider = new URL(request.url).searchParams.get('provider');
-    if (provider) {
+    const providerParam = new URL(request.url).searchParams.get('provider');
+    if (providerParam) {
       await env.DB.prepare('DELETE FROM user_ai_settings WHERE user_id = ? AND provider = ?')
-        .bind(authUser.uid, provider)
+        .bind(authUser.uid, oneOf(providerParam, 'provider', AI_PROVIDERS))
         .run();
     } else {
       await env.DB.prepare('DELETE FROM user_ai_settings WHERE user_id = ?')

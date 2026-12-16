@@ -1,6 +1,23 @@
 import type { AuthUser, Env } from '../types';
 import { isUserAdmin } from '../auth';
-import { errorResponse, jsonResponse, readJsonBody, safeJsonParse } from '../utils';
+import { HttpError, errorResponse, jsonResponse, readJsonBody, requireJsonBody, safeJsonParse, todayUtc } from '../utils';
+import { LIMITS, intInRange, optionalString, requiredEmail, requiredString } from '../validation';
+
+/** Karma granted for one daily sadhana check-in. */
+export const SADHANA_KARMA = 15;
+
+/**
+ * Soft limit for unauthenticated public forms, keyed by client IP. Uses the Workers
+ * Rate Limiting binding when configured; without it (local dev, tests) requests pass.
+ */
+async function enforcePublicFormLimit(request: Request, env: Env, form: string): Promise<void> {
+  if (!env.PUBLIC_FORM_LIMITER) return;
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const { success } = await env.PUBLIC_FORM_LIMITER.limit({ key: `${form}:${ip}` });
+  if (!success) {
+    throw new HttpError(429, 'Too many requests. Please try again in a minute.', 'RATE_LIMITED');
+  }
+}
 
 function computeStreak(datesDesc: string[], todayStr: string): number {
   if (datesDesc.length === 0) return 0;
@@ -118,10 +135,13 @@ export async function handleFeaturesRoute(
         deltaMinutes?: number;
       }>(request);
 
-      if (!body?.scriptureId) return errorResponse('Missing scriptureId', 400);
+      if (!body) return errorResponse('Request body must be a JSON object', 400);
+      body.scriptureId = requiredString(body.scriptureId, 'scriptureId', { max: 128 });
+      body.mediaId = optionalString(body.mediaId, 'mediaId', { max: 128 }) ?? undefined;
+      body.chapterId = optionalString(body.chapterId, 'chapterId', { max: 128 }) ?? undefined;
 
-      const currentPage = Math.max(1, Math.floor(Number(body.currentPage || 1)));
-      const totalPages = Math.max(1, Math.floor(Number(body.totalPages || 1)));
+      const totalPages = Math.min(100_000, Math.max(1, Math.floor(Number(body.totalPages || 1))));
+      const currentPage = Math.min(totalPages, Math.max(1, Math.floor(Number(body.currentPage || 1))));
       const percent = Math.min(100, Math.round((currentPage / totalPages) * 100));
 
       const existing = await env.DB.prepare(
@@ -214,10 +234,14 @@ export async function handleFeaturesRoute(
         label?: string;
         note?: string;
       }>(request);
-      if (!body?.scriptureId) return errorResponse('Missing scriptureId', 400);
+      if (!body) return errorResponse('Request body must be a JSON object', 400);
+      const scriptureId = requiredString(body.scriptureId, 'scriptureId', { max: 128 });
+      const chapterId = optionalString(body.chapterId, 'chapterId', { max: 128 }) || '';
+      const label = optionalString(body.label, 'label', { max: 200 });
+      const note = optionalString(body.note, 'note', { max: 2000 }) || '';
 
       const id = crypto.randomUUID();
-      const pageNum = Math.max(1, Math.floor(Number(body.pageNumber || 1)));
+      const pageNum = Math.min(100_000, Math.max(1, Math.floor(Number(body.pageNumber || 1))));
       await env.DB.prepare(
         `INSERT INTO bookmarks (id, user_id, scripture_id, chapter_id, page_number, label, note)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -225,11 +249,11 @@ export async function handleFeaturesRoute(
         .bind(
           id,
           authUser.uid,
-          body.scriptureId,
-          body.chapterId || '',
+          scriptureId,
+          chapterId,
           pageNum,
-          body.label || `Page ${pageNum}`,
-          body.note || ''
+          label || `Page ${pageNum}`,
+          note
         )
         .run();
 
@@ -288,8 +312,13 @@ export async function handleFeaturesRoute(
       durationMinutes?: number;
     }>(request);
 
-    const logDate = (body?.logDate || new Date().toISOString().split('T')[0]).slice(0, 10);
-    const sadhanaType = (body?.sadhanaType || 'daily').trim() || 'daily';
+    // The server decides the date and type: a client-chosen date or type would let anyone
+    // backfill unlimited past days (and karma). One check-in per user per UTC day.
+    const logDate = todayUtc();
+    const sadhanaType = 'daily';
+    const title = optionalString(body?.title, 'title', { max: LIMITS.sadhanaTitle }) || 'Daily Sadhana Practice';
+    const notes = optionalString(body?.notes, 'notes', { max: LIMITS.sadhanaNotes }) || '';
+    const durationMinutes = intInRange(body?.durationMinutes, 'durationMinutes', 0, 600, 10);
 
     const existing = await env.DB.prepare(
       'SELECT id FROM sadhana_logs WHERE user_id = ? AND log_date = ? AND sadhana_type = ?'
@@ -302,22 +331,18 @@ export async function handleFeaturesRoute(
     }
 
     const id = crypto.randomUUID();
-    const karmaAwarded = 15;
-    await env.DB.prepare(
+    const karmaAwarded = SADHANA_KARMA;
+    // UNIQUE(user_id, log_date, sadhana_type) makes concurrent double-submits insert only once.
+    const inserted = await env.DB.prepare(
       `INSERT INTO sadhana_logs (id, user_id, log_date, sadhana_type, title, notes, duration_minutes, karma_awarded)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, log_date, sadhana_type) DO NOTHING`
     )
-      .bind(
-        id,
-        authUser.uid,
-        logDate,
-        sadhanaType,
-        body?.title || 'Daily Sadhana Practice',
-        body?.notes || '',
-        Math.max(0, Number(body?.durationMinutes || 10)),
-        karmaAwarded
-      )
+      .bind(id, authUser.uid, logDate, sadhanaType, title, notes, durationMinutes, karmaAwarded)
       .run();
+    if (Number(inserted.meta.changes ?? 1) === 0) {
+      return jsonResponse({ success: true, alreadyCompleted: true, karmaAwarded: 0 });
+    }
 
     // Update user streak, sessions, and karma points
     const [allDatesRes, userRow] = await Promise.all([
@@ -331,14 +356,14 @@ export async function handleFeaturesRoute(
 
     const currentStreak = computeStreak(
       allDatesRes.results.map((r) => r.log_date),
-      new Date().toISOString().split('T')[0]
+      logDate
     );
     const currentPoints = userRow?.karma_points ?? 0;
     const newPoints = currentPoints + karmaAwarded;
     const newLevel = Math.floor(newPoints / 100) + 1;
     const activities = safeJsonParse<any[]>(userRow?.karma_activities_json, []);
     activities.unshift({
-      action: body?.title || 'Completed Daily Sadhana',
+      action: title,
       points: karmaAwarded,
       timestamp: new Date().toISOString(),
     });
@@ -377,9 +402,13 @@ export async function handleFeaturesRoute(
       subject?: string;
       message: string;
     }>(request);
-    if (!body?.firstName?.trim() || !body?.email?.trim() || !body?.message?.trim()) {
-      return errorResponse('First name, email, and message are required', 400);
-    }
+    if (!body) return errorResponse('Request body must be a JSON object', 400);
+    const firstName = requiredString(body.firstName, 'firstName', { max: LIMITS.contactName });
+    const lastName = optionalString(body.lastName, 'lastName', { max: LIMITS.contactName }) || '';
+    const email = requiredEmail(body.email);
+    const subject = optionalString(body.subject, 'subject', { max: LIMITS.contactSubject }) || 'General Inquiry';
+    const message = requiredString(body.message, 'message', { max: LIMITS.contactMessage });
+    await enforcePublicFormLimit(request, env, 'contact');
     const id = crypto.randomUUID();
     await env.DB.prepare(
       `INSERT INTO contact_messages (id, first_name, last_name, email, subject, message)
@@ -387,11 +416,11 @@ export async function handleFeaturesRoute(
     )
       .bind(
         id,
-        body.firstName.trim(),
-        (body.lastName || '').trim(),
-        body.email.trim(),
-        (body.subject || 'General Inquiry').trim(),
-        body.message.trim()
+        firstName,
+        lastName,
+        email,
+        subject,
+        message
       )
       .run();
     return jsonResponse({ success: true, id });
@@ -399,7 +428,7 @@ export async function handleFeaturesRoute(
 
   if (path === '/api/admin/contacts' && method === 'GET') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const { results } = await env.DB.prepare(
       'SELECT * FROM contact_messages ORDER BY created_at DESC LIMIT 100'
     ).all<Record<string, any>>();
@@ -422,11 +451,14 @@ export async function handleFeaturesRoute(
   const contactMatch = path.match(/^\/api\/admin\/contacts\/([^/]+)$/);
   if (contactMatch) {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
     const id = decodeURIComponent(contactMatch[1]);
     if (method === 'PATCH') {
-      const body = await readJsonBody<{ status?: string; adminNote?: string }>(request);
-      if (!body) return errorResponse('Invalid JSON', 400);
+      const body = await requireJsonBody<{ status?: string; adminNote?: string }>(request);
+      if (body.status !== undefined && !['unread', 'read', 'replied', 'archived'].includes(body.status)) {
+        return errorResponse('status: must be one of: unread, read, replied, archived', 400, 'VALIDATION_ERROR');
+      }
+      body.adminNote = optionalString(body.adminNote, 'adminNote', { max: 2000 }) ?? undefined;
       await env.DB.prepare(
         `UPDATE contact_messages SET
            status = COALESCE(?, status),
@@ -446,10 +478,8 @@ export async function handleFeaturesRoute(
 
   if (path === '/api/newsletter' && method === 'POST') {
     const body = await readJsonBody<{ email: string }>(request);
-    const email = (body?.email || '').trim().toLowerCase();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return errorResponse('Valid email address required', 400);
-    }
+    const email = requiredEmail(body?.email);
+    await enforcePublicFormLimit(request, env, 'newsletter');
     await env.DB.prepare(
       `INSERT INTO newsletter_subscribers (email, status)
        VALUES (?, 'subscribed')
@@ -493,13 +523,13 @@ export async function handleFeaturesRoute(
       .bind(
         id,
         authUser.uid,
-        body.provider || 'gemini',
-        body.model || 'gemini-2.5-flash',
-        body.action || 'chat',
-        inputChars,
-        outputChars,
-        estimatedTokens,
-        Math.max(0, Math.round(Number(body.latencyMs || 0))),
+        String(body.provider || 'gemini').slice(0, 32),
+        String(body.model || 'gemini-2.5-flash').slice(0, 64),
+        String(body.action || 'chat').slice(0, 32),
+        Math.min(inputChars, 10_000_000),
+        Math.min(outputChars, 10_000_000),
+        Math.min(estimatedTokens, 10_000_000),
+        Math.min(600_000, Math.max(0, Math.round(Number(body.latencyMs || 0)))),
         body.status === 'error' ? 'error' : 'success',
         String(body.errorMessage || '').slice(0, 300)
       )
@@ -511,7 +541,7 @@ export async function handleFeaturesRoute(
   // --- ADMIN LIVE OVERVIEW & AI METRICS ---
   if (path === '/api/admin/overview' && method === 'GET') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
 
     const [
       usersCount,
@@ -611,7 +641,7 @@ export async function handleFeaturesRoute(
 
   if (path === '/api/admin/ai-metrics' && method === 'GET') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) return errorResponse('Forbidden', 403);
+    if (!(await isUserAdmin(authUser, env))) return errorResponse('Forbidden', 403);
 
     const [totals, byProviderRes, recentRes, chatsTotal, messagesTotal, configRow] = await Promise.all([
       env.DB.prepare(

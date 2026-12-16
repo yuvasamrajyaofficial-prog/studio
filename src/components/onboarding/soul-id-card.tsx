@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Sparkles, ShieldCheck, Zap, Moon, Sun } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { updateUserProfile } from '@/lib/firebase/firestore';
-import { awardKarmaPoints, KARMA_REWARDS } from '@/lib/karma';
+import { claimKarmaReward } from '@/lib/karma';
 import { generateShortSoulID } from '@/lib/soul-id-generator';
 
 export default function SoulIDCard() {
@@ -33,7 +33,7 @@ export default function SoulIDCard() {
           soulID: finalSoulID,
           ...(culturalContext ? { culturalContext } : {}),
         });
-        await awardKarmaPoints(user.uid, KARMA_REWARDS.SOUL_ID_GENERATED, 'Generated Soul ID');
+        await claimKarmaReward(user.uid, 'SOUL_ID_GENERATED');
       } catch (err) {
         console.error('Failed to persist Soul ID:', err);
       } finally {

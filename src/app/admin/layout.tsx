@@ -13,7 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { AdminHeader } from './components/admin-header';
 import { useAuth } from '@/contexts/auth-context';
-import { ADMIN_EMAILS } from '@/lib/admin-config';
+import { isAdminProfile } from '@/lib/admin-config';
 
 const ADMIN_NAV = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
@@ -42,12 +42,7 @@ export default function AdminLayout({
     );
   }
 
-  const isAdmin = Boolean(
-    user &&
-      (userProfile?.role === 'admin' ||
-        userProfile?.isAdmin ||
-        (user.email && ADMIN_EMAILS.includes(user.email.toLowerCase())))
-  );
+  const isAdmin = Boolean(user && isAdminProfile(userProfile));
 
   if (!isAdmin) {
     return (

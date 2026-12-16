@@ -1,9 +1,7 @@
 import type { AuthUser, Env } from '../types';
 import { isUserAdmin } from '../auth';
 import { CORS_HEADERS, errorResponse, jsonResponse } from '../utils';
-
-const ADMIN_ONLY_FOLDERS = new Set(['media-vault', 'books', 'blog-covers', 'scripture-covers']);
-const MAX_KV_UPLOAD_BYTES = 24 * 1024 * 1024; // Cloudflare KV 25 MiB limit per value
+import { USER_UPLOAD_FOLDERS, assertUploadAllowed, servedFileHeaders } from '../files';
 
 function sanitizeSegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^_+|_+$/g, '') || 'file';
@@ -25,7 +23,7 @@ export async function handleStorageRoute(
   // Admin: list stored assets & total storage footprint
   if (path === '/api/storage' && method === 'GET') {
     if (!authUser) return errorResponse('Unauthorized', 401);
-    if (!(await isUserAdmin(authUser.uid, authUser.email, env))) {
+    if (!(await isUserAdmin(authUser, env))) {
       return errorResponse('Forbidden', 403);
     }
     const { results } = await env.DB.prepare(
@@ -66,24 +64,17 @@ export async function handleStorageRoute(
     }
 
     const fileObj = fileEntry as unknown as File;
-    if (fileObj.size <= 0) {
-      return errorResponse('Uploaded file is empty', 400);
-    }
-    if (fileObj.size > MAX_KV_UPLOAD_BYTES) {
-      return errorResponse('File exceeds Cloudflare KV 24 MiB upload limit', 413);
-    }
+    const isAdmin = await isUserAdmin(authUser, env);
 
     const folder = sanitizeSegment(String(form.get('folder') || 'user-uploads'));
-    if (ADMIN_ONLY_FOLDERS.has(folder)) {
-      if (!(await isUserAdmin(authUser.uid, authUser.email, env))) {
-        return errorResponse('Admin privileges required for this folder', 403);
-      }
+    if (!isAdmin && !USER_UPLOAD_FOLDERS.has(folder)) {
+      return errorResponse('Admin privileges required for this folder', 403);
     }
+    const contentType = await assertUploadAllowed(fileObj, isAdmin);
 
     const customAssetId = String(form.get('assetId') || '').trim();
     const assetId = customAssetId ? sanitizeSegment(customAssetId) : crypto.randomUUID();
     const fileName = sanitizeSegment(fileObj.name || `${assetId}.bin`);
-    const contentType = fileObj.type || 'application/octet-stream';
     const kvKey = `asset:${folder}:${assetId}`;
 
     // If re-uploading with a deterministic assetId (e.g. avatar_${uid}), enforce ownership
@@ -91,10 +82,8 @@ export async function handleStorageRoute(
       const existing = await env.DB.prepare('SELECT owner_uid, kv_key FROM storage_assets WHERE id = ?')
         .bind(assetId)
         .first<{ owner_uid: string; kv_key: string }>();
-      if (existing && existing.owner_uid !== authUser.uid) {
-        if (!(await isUserAdmin(authUser.uid, authUser.email, env))) {
-          return errorResponse('Forbidden', 403);
-        }
+      if (existing && existing.owner_uid !== authUser.uid && !isAdmin) {
+        return errorResponse('Forbidden', 403);
       }
       if (existing?.kv_key && existing.kv_key !== kvKey) {
         await env.KV.delete(existing.kv_key);
@@ -153,7 +142,7 @@ export async function handleStorageRoute(
 
     if (row) {
       const canDelete =
-        row.owner_uid === authUser.uid || (await isUserAdmin(authUser.uid, authUser.email, env));
+        row.owner_uid === authUser.uid || (await isUserAdmin(authUser, env));
       if (!canDelete) return errorResponse('Forbidden', 403);
       await env.KV.delete(row.kv_key);
       await env.DB.prepare('DELETE FROM storage_assets WHERE id = ?').bind(row.id).run();
@@ -161,7 +150,7 @@ export async function handleStorageRoute(
     }
 
     // Legacy KV media prefix cleanup (admin only)
-    if (targetPath.startsWith('kv:') && (await isUserAdmin(authUser.uid, authUser.email, env))) {
+    if (targetPath.startsWith('kv:') && (await isUserAdmin(authUser, env))) {
       await env.KV.delete(targetPath.slice(3));
       return jsonResponse({ success: true });
     }
@@ -193,15 +182,14 @@ export async function handleStorageRoute(
 
       const buf = kvEntry.value as ArrayBuffer;
       const contentType = row?.content_type || kvEntry.metadata?.contentType || 'application/octet-stream';
-      const safeName = (row?.file_name || kvEntry.metadata?.fileName || assetId).replace(/"/g, '');
+      const fileName = row?.file_name || kvEntry.metadata?.fileName || assetId;
 
       return new Response(method === 'HEAD' ? null : buf, {
         status: 200,
         headers: {
           ...CORS_HEADERS,
-          'Content-Type': contentType,
+          ...servedFileHeaders(contentType, fileName),
           'Content-Length': String(buf.byteLength),
-          'Content-Disposition': `inline; filename="${safeName}"`,
           'Cache-Control': 'public, max-age=86400',
         },
       });
@@ -215,7 +203,7 @@ export async function handleStorageRoute(
       if (!row) return errorResponse('Asset not found', 404);
 
       const canDelete =
-        row.owner_uid === authUser.uid || (await isUserAdmin(authUser.uid, authUser.email, env));
+        row.owner_uid === authUser.uid || (await isUserAdmin(authUser, env));
       if (!canDelete) return errorResponse('Forbidden', 403);
 
       await env.KV.delete(row.kv_key);

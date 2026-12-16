@@ -10,7 +10,12 @@ export interface AISettings {
 }
 
 /**
- * Crypto utility for encrypting API keys
+ * Legacy (pre-v2) key handling.
+ *
+ * Keys used to be "encrypted" in the browser with a key derived from the user's uid and a salt
+ * that ships in this bundle, so anyone with the database could decrypt them. Keys are now sealed
+ * by the API with a server-only secret. The code below is kept only to read legacy values once,
+ * so they can be re-saved in the new format. Do not use it to store anything new.
  */
 const ENCRYPTION_ALGORITHM = 'AES-GCM';
 const SALT = 'malola-cosmic-salt-2026';
@@ -42,35 +47,7 @@ async function getCryptoKey(userId: string): Promise<CryptoKey> {
   );
 }
 
-async function encryptKey(key: string, userId: string): Promise<string> {
-  if (!key) return key;
-
-  try {
-    const cryptoKey = await getCryptoKey(userId);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const enc = new TextEncoder();
-    
-    const encrypted = await crypto.subtle.encrypt(
-      { name: ENCRYPTION_ALGORITHM, iv },
-      cryptoKey,
-      enc.encode(key)
-    );
-
-    // Combine IV and encrypted data, then convert to base64
-    const encryptedArray = new Uint8Array(encrypted);
-    const combined = new Uint8Array(iv.length + encryptedArray.length);
-    combined.set(iv, 0);
-    combined.set(encryptedArray, iv.length);
-    
-    return btoa(String.fromCharCode(...combined));
-  } catch (err) {
-    console.error('Failed to encrypt key:', err);
-    // Fallback to basic obfuscation if Web Crypto fails (e.g. non-HTTPS environment)
-    return 'b64::' + btoa(key);
-  }
-}
-
-async function decryptKey(encrypted: string, userId: string): Promise<string> {
+async function decryptLegacyKey(encrypted: string, userId: string): Promise<string> {
   if (!encrypted) return encrypted;
 
   try {
@@ -113,50 +90,65 @@ async function decryptKey(encrypted: string, userId: string): Promise<string> {
 }
 
 /**
- * Save AI settings to Cloudflare D1
+ * Save AI settings. The key travels over HTTPS and is sealed by the API with a server-only
+ * secret (AES-256-GCM, bound to this user); it is never stored in plaintext.
  */
 export async function saveAISettings(
-  userId: string,
+  _userId: string,
   settings: AISettings
 ): Promise<void> {
-  const encryptedApiKey = await encryptKey(settings.apiKey, userId);
-
   await cfFetch('/api/ai-settings', {
     method: 'POST',
     body: {
       provider: settings.provider,
-      encryptedApiKey,
+      apiKey: settings.apiKey.trim(),
       isValid: settings.isValid,
     },
     requireAuth: true,
   });
 }
 
+interface StoredSettingsResponse {
+  settings: {
+    provider: Provider;
+    isValid: boolean;
+    lastTested?: string | null;
+    /** Present for server-sealed keys (null if the key must be re-entered). */
+    apiKey?: string | null;
+    needsReentry?: boolean;
+    /** Present for legacy client-encrypted keys. */
+    encryptedApiKey?: string;
+    legacy?: boolean;
+  } | null;
+}
+
 /**
- * Get AI settings from Cloudflare D1
+ * Get AI settings. Legacy client-encrypted keys are decrypted here once and immediately
+ * re-saved in the sealed format.
  */
 export async function getAISettings(userId: string): Promise<AISettings | null> {
   try {
-    const res = await cfFetch<{
-      settings: {
-        provider: Provider;
-        encryptedApiKey: string;
-        isValid: boolean;
-        lastTested?: string;
-      } | null;
-    }>('/api/ai-settings', { requireAuth: true });
+    const res = await cfFetch<StoredSettingsResponse>('/api/ai-settings', { requireAuth: true });
+    const stored = res.settings;
+    if (!stored) return null;
 
-    if (!res.settings || !res.settings.encryptedApiKey) {
-      return null;
+    let apiKey = stored.apiKey ?? null;
+    if (!apiKey && stored.legacy && stored.encryptedApiKey) {
+      apiKey = await decryptLegacyKey(stored.encryptedApiKey, userId);
+      if (apiKey) {
+        // Best effort: if the server can't seal yet (secret not configured) we retry next load.
+        void saveAISettings(userId, { provider: stored.provider, apiKey, isValid: stored.isValid }).catch(
+          (err) => console.warn('Could not migrate legacy AI key to sealed storage:', err)
+        );
+      }
     }
-
-    const decryptedApiKey = await decryptKey(res.settings.encryptedApiKey, userId);
+    if (!apiKey) return null;
 
     return {
-      provider: res.settings.provider,
-      apiKey: decryptedApiKey,
-      isValid: res.settings.isValid,
-      lastTested: res.settings.lastTested ? new Date(res.settings.lastTested) : undefined,
+      provider: stored.provider,
+      apiKey,
+      isValid: stored.isValid,
+      lastTested: stored.lastTested ? new Date(stored.lastTested) : undefined,
     };
   } catch (error) {
     console.error('Failed to get AI settings from Cloudflare:', error);

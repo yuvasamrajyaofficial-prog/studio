@@ -27,6 +27,7 @@ import {
   type AISettings,
   type Provider,
 } from '@/lib/ai/settings-storage';
+import { describeApiError } from '@/lib/cloudflare/client';
 
 export default function AISettingsPage() {
   const router = useRouter();
@@ -97,10 +98,10 @@ export default function AISettingsPage() {
       });
 
       await loadSettings();
-    } catch {
+    } catch (error) {
       setTestResult({
         success: false,
-        message: 'Failed to save settings. Please try again.',
+        message: describeApiError(error, 'Failed to save settings. Please try again.'),
       });
     } finally {
       setIsSaving(false);
@@ -337,8 +338,8 @@ export default function AISettingsPage() {
         <Card className="bg-card border-border p-6 rounded-2xl mt-6">
           <h3 className="text-foreground font-bold mb-2">Security & Privacy</h3>
           <ul className="text-muted-foreground text-sm space-y-1">
-            <li>• Your API key is encrypted with AES-GCM before leaving your browser.</li>
-            <li>• Encrypted credentials are stored privately under your signed-in account.</li>
+            <li>• Your API key is sent over HTTPS and encrypted on our server (AES-256-GCM) with a secret that never reaches the browser.</li>
+            <li>• The encrypted key is tied to your account and cannot be decrypted for anyone else.</li>
             <li>• You can remove or rotate your key at any time using Clear Key.</li>
           </ul>
         </Card>
