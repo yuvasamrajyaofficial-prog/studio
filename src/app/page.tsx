@@ -95,7 +95,7 @@ export default function HomePage() {
             <div className="rounded-2xl bg-card border border-border p-5 mb-5 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <SudharshanaChakraIcon className="w-6 h-6" />
+                  <SudharshanaChakraIcon className="w-6 h-6 animate-spin-slow motion-reduce:animate-none" />
                 </div>
                 <div>
                   <h1 className="font-headline text-xl font-bold text-foreground leading-tight">
@@ -146,7 +146,7 @@ export default function HomePage() {
             <section className="py-20 lg:py-28">
               <div className="container mx-auto px-4 flex flex-col items-center text-center max-w-3xl">
                 <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-8">
-                  <SudharshanaChakraIcon className="w-9 h-9" />
+                  <SudharshanaChakraIcon className="w-9 h-9 animate-spin-slow motion-reduce:animate-none" />
                 </div>
 
                 <h1 className="font-headline text-5xl lg:text-6xl font-bold tracking-tight mb-6 text-foreground leading-tight">

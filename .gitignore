@@ -42,10 +42,13 @@ next-env.d.ts
 
 .genkit/*
 .env*
+!.env.example
 
 # firebase
 firebase-debug.log
 firestore-debug.log
+*service-account*.json
+*firebase-adminsdk*.json
 
 # local logs & generated artifacts
 *.log
@@ -57,8 +60,13 @@ external-repos/
 
 # android build & signing secrets
 keystore.properties
+local.properties
+google-services.json
+GoogleService-Info.plist
 *.jks
 *.keystore
+*.p12
+*.key
 android/.gradle/
 android/app/build/
 android/app/release/

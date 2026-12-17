@@ -31,7 +31,7 @@ export function AIChatBubble() {
       title="Ask Lola Guide"
       className="fixed bottom-20 right-4 md:bottom-7 md:right-7 w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center ai-chat-bubble border border-white/15 z-30 transition-transform duration-150 hover:scale-105 active:scale-95"
     >
-      <SudharshanaChakraIcon className="w-6 h-6 md:w-7 md:h-7" />
+      <SudharshanaChakraIcon className="w-6 h-6 md:w-7 md:h-7 animate-spin-slow motion-reduce:animate-none" />
     </button>
   );
 }

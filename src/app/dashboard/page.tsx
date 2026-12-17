@@ -382,7 +382,7 @@ export default function DashboardPage() {
             {userProfile?.soulID ? (
               <Card className="p-6 bg-card border-border">
                 <div className="flex items-center justify-center mb-4">
-                  <SudharshanaChakraIcon className="w-16 h-16 text-primary" />
+                  <SudharshanaChakraIcon className="w-16 h-16 text-primary animate-spin-slow motion-reduce:animate-none" />
                 </div>
                 <div className="text-center">
                   <h3 className="text-lg font-bold mb-1">Your Soul ID</h3>
