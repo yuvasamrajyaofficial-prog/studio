@@ -1,18 +1,21 @@
 import { cn } from "@/lib/utils";
 import type { SVGProps } from "react";
 
-export function SudharshanaChakraIcon(props: SVGProps<SVGSVGElement>) {
+export function SudharshanaChakraIcon({
+  className,
+  ...props
+}: SVGProps<SVGSVGElement>) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 200 200"
       fill="none"
       stroke="currentColor"
-      className={cn(
-        "text-primary drop-shadow-[0_0_15px_rgba(var(--primary),0.6)] filter",
-        props.className
-      )}
       {...props}
+      className={cn(
+        "text-primary drop-shadow-[0_0_15px_hsl(var(--primary)/0.6)] filter",
+        className
+      )}
     >
       <defs>
         <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">

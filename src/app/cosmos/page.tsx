@@ -127,10 +127,11 @@ export default function CosmosPage() {
 
       <main className="flex-1 pt-header pb-24 md:pb-8">
         {/* Hero Welcome Section */}
-        <section className="py-8 md:py-12 border-b border-border/60">
-          <div className="container mx-auto px-4 text-center">
-            <div className="mb-4 inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 text-primary">
-              <SudharshanaChakraIcon className="w-9 h-9 animate-spin-slow motion-reduce:animate-none" />
+        <section className="relative py-10 md:py-14 border-b border-border/60 overflow-hidden">
+          <div className="container mx-auto px-4 text-center relative z-10">
+            <div className="mb-6 relative inline-flex items-center justify-center">
+              <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full animate-pulse pointer-events-none" />
+              <SudharshanaChakraIcon className="w-24 h-24 md:w-32 md:h-32 text-primary animate-spin-slow motion-reduce:animate-none relative z-10" />
             </div>
 
             <h1 className="font-headline text-3xl md:text-4xl font-bold mb-2.5 text-foreground">

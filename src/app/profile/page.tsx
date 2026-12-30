@@ -433,7 +433,10 @@ export default function ProfilePage() {
               {profile.soulID ? (
                 <div className="max-w-md mx-auto space-y-6">
                   <div className="text-center">
-                    <SudharshanaChakraIcon className="w-16 h-16 mx-auto mb-3 text-primary" />
+                    <div className="relative inline-flex items-center justify-center mb-3">
+                      <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full animate-pulse pointer-events-none" />
+                      <SudharshanaChakraIcon className="w-16 h-16 text-primary animate-spin-slow motion-reduce:animate-none relative z-10" />
+                    </div>
                     <p className="text-3xl font-mono font-bold text-foreground mb-1">
                       #{profile.soulID.karmicSignature}
                     </p>

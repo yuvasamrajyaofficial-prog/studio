@@ -165,8 +165,9 @@ export default function SoulIDPage() {
                   style={{ background: glowColor }}
                 />
                 <CardHeader className="text-center pb-4">
-                  <div className="mx-auto mb-3 w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                    <SudharshanaChakraIcon className="w-10 h-10" />
+                  <div className="mx-auto mb-3 relative inline-flex items-center justify-center">
+                    <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full animate-pulse pointer-events-none" />
+                    <SudharshanaChakraIcon className="w-16 h-16 text-primary animate-spin-slow motion-reduce:animate-none relative z-10" />
                   </div>
                   <CardTitle className="text-2xl font-headline">
                     #{currentSoul.karmicSignature}

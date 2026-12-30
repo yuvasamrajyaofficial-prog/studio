@@ -93,20 +93,19 @@ export default function HomePage() {
           {/* ================= MOBILE APP HOME ================= */}
           <div className="md:hidden px-4 pt-3 pb-4">
             <div className="rounded-2xl bg-card border border-border p-5 mb-5 shadow-sm">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <SudharshanaChakraIcon className="w-6 h-6 animate-spin-slow motion-reduce:animate-none" />
+              <div className="flex flex-col items-center text-center mb-4">
+                <div className="relative inline-flex items-center justify-center mb-3">
+                  <div className="absolute inset-0 bg-primary/20 blur-2xl rounded-full animate-pulse pointer-events-none" />
+                  <SudharshanaChakraIcon className="w-20 h-20 text-primary animate-spin-slow motion-reduce:animate-none relative z-10" />
                 </div>
-                <div>
-                  <h1 className="font-headline text-xl font-bold text-foreground leading-tight">
-                    {user
-                      ? `Welcome, ${user.displayName?.split(" ")[0] || "Seeker"}`
-                      : "Welcome to MALOLA"}
-                  </h1>
-                  <p className="text-xs text-muted-foreground">
-                    Scriptures, commentary &amp; daily practice
-                  </p>
-                </div>
+                <h1 className="font-headline text-xl font-bold text-foreground leading-tight">
+                  {user
+                    ? `Welcome, ${user.displayName?.split(" ")[0] || "Seeker"}`
+                    : "Welcome to MALOLA"}
+                </h1>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Scriptures, commentary &amp; daily practice
+                </p>
               </div>
               <div className="flex gap-2.5 mt-4">
                 <Button asChild size="sm" className="flex-1 font-semibold">
@@ -143,10 +142,12 @@ export default function HomePage() {
 
           {/* ================= DESKTOP HERO ================= */}
           <div className="hidden md:block">
-            <section className="py-20 lg:py-28">
-              <div className="container mx-auto px-4 flex flex-col items-center text-center max-w-3xl">
-                <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-8">
-                  <SudharshanaChakraIcon className="w-9 h-9 animate-spin-slow motion-reduce:animate-none" />
+            <section className="relative py-16 lg:py-24 overflow-hidden">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-primary/10 via-transparent to-transparent pointer-events-none" />
+              <div className="container mx-auto px-4 relative z-10 flex flex-col items-center text-center max-w-3xl">
+                <div className="mb-8 relative inline-flex items-center justify-center">
+                  <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full animate-pulse pointer-events-none" />
+                  <SudharshanaChakraIcon className="w-44 h-44 lg:w-56 lg:h-56 text-primary animate-spin-slow motion-reduce:animate-none relative z-10" />
                 </div>
 
                 <h1 className="font-headline text-5xl lg:text-6xl font-bold tracking-tight mb-6 text-foreground leading-tight">

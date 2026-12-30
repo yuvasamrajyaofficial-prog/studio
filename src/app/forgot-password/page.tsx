@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
 
         <div className="mb-7 text-center">
           <Link href="/" className="inline-flex items-center gap-2.5 mb-4">
-            <SudharshanaChakraIcon className="h-8 w-8 text-primary" />
+            <SudharshanaChakraIcon className="h-8 w-8 text-primary animate-spin-slow motion-reduce:animate-none" />
             <span className="font-headline text-2xl font-bold tracking-wide text-foreground">
               MALOLA
             </span>
