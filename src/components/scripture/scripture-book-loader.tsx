@@ -79,6 +79,7 @@ export function ScriptureBookLoader({ id, initialChapterId }: ScriptureBookLoade
       chapters={book.chapters}
       verses={book.verses}
       mediaItems={book.media}
+      films={book.films || []}
       initialChapterId={initialChapterId}
     />
   );

@@ -17,10 +17,12 @@ import {
   Pause,
   Bookmark,
   Trash2,
+  Film,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ShareButton } from '@/components/social/share-button';
 import { PdfView, type BookPaperTheme } from '@/components/scripture/cosmic-reader/pdf-view';
+import { ScriptureFilmPlayer } from '@/components/scripture/scripture-film-player';
 import { getCloudflareApiBase } from '@/lib/cloudflare/client';
 import { useAuth } from '@/contexts/auth-context';
 import {
@@ -34,6 +36,7 @@ import {
 import { toast } from 'sonner';
 import { generateVerseAudioAction } from '@/lib/ai/ai-actions';
 import type { MediaItem } from '@/lib/firebase/media';
+import type { BookFilm } from '@/types/scripture';
 import { cn } from '@/lib/utils';
 
 interface BookChapter {
@@ -70,6 +73,7 @@ interface BookReaderProps {
   chapters: BookChapter[];
   verses: BookVerse[];
   mediaItems: MediaItem[];
+  films?: BookFilm[];
   initialChapterId?: string;
 }
 
@@ -137,6 +141,7 @@ export function BookReader({
   chapters,
   verses,
   mediaItems,
+  films = [],
   initialChapterId,
 }: BookReaderProps) {
   const { user } = useAuth();
@@ -147,9 +152,10 @@ export function BookReader({
 
   const hasPdf = pdfBooks.length > 0;
   const hasText = verses.length > 0 || chapters.length > 0;
+  const hasFilms = films.length > 0;
 
-  const [editionMode, setEditionMode] = useState<'pdf' | 'text'>(
-    initialChapterId && hasText ? 'text' : hasPdf ? 'pdf' : 'text'
+  const [editionMode, setEditionMode] = useState<'pdf' | 'text' | 'film'>(
+    initialChapterId && hasText ? 'text' : hasPdf ? 'pdf' : hasText ? 'text' : hasFilms ? 'film' : 'text'
   );
   const [activePdfIndex, setActivePdfIndex] = useState(0);
   const [paperTheme, setPaperTheme] = useState<BookPaperTheme>('cream');
@@ -475,27 +481,42 @@ export function BookReader({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Edition switcher when book has BOTH PDF and verses */}
-            {hasPdf && hasText && (
+            {/* Edition switcher: PDF / Text / AI Short Film */}
+            {(Number(hasPdf) + Number(hasText) + Number(hasFilms) > 1) && (
               <div className="flex rounded-lg border border-border/60 p-0.5 bg-muted/40">
-                <Button
-                  size="sm"
-                  variant={editionMode === 'pdf' ? 'default' : 'ghost'}
-                  onClick={() => setEditionMode('pdf')}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  Book PDF
-                </Button>
-                <Button
-                  size="sm"
-                  variant={editionMode === 'text' ? 'default' : 'ghost'}
-                  onClick={() => setEditionMode('text')}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  Text Edition
-                </Button>
+                {hasFilms && (
+                  <Button
+                    size="sm"
+                    variant={editionMode === 'film' ? 'default' : 'ghost'}
+                    onClick={() => setEditionMode('film')}
+                    className="h-7 text-xs gap-1.5"
+                  >
+                    <Film className="w-3.5 h-3.5" />
+                    Watch Film ({films.length})
+                  </Button>
+                )}
+                {hasPdf && (
+                  <Button
+                    size="sm"
+                    variant={editionMode === 'pdf' ? 'default' : 'ghost'}
+                    onClick={() => setEditionMode('pdf')}
+                    className="h-7 text-xs gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Book PDF
+                  </Button>
+                )}
+                {hasText && (
+                  <Button
+                    size="sm"
+                    variant={editionMode === 'text' ? 'default' : 'ghost'}
+                    onClick={() => setEditionMode('text')}
+                    className="h-7 text-xs gap-1.5"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    Text Edition
+                  </Button>
+                )}
               </div>
             )}
 
@@ -583,9 +604,7 @@ export function BookReader({
             </div>
           </div>
         )}
-      </div>
-
-        {/* Inline Saved Bookmarks Drawer */}
+        {/* Inline Saved Bookmarks Drawer (kept inside sticky header) */}
         {showBookmarks && bookmarks.length > 0 && (
           <div className="border-t border-border/50 bg-background/95 px-4 py-3">
             <div className="container mx-auto max-w-7xl flex flex-wrap gap-2">
@@ -623,10 +642,16 @@ export function BookReader({
             </div>
           </div>
         )}
+      </div>
 
         {/* Main Book Reading Stage */}
       <div className="flex-1 container mx-auto px-3 md:px-6 py-6 md:py-8 max-w-6xl">
-        {editionMode === 'pdf' && activePdf ? (
+        {editionMode === 'film' && hasFilms ? (
+          <ScriptureFilmPlayer
+            films={films}
+            onSwitchToBook={hasPdf || hasText ? () => setEditionMode(hasPdf ? 'pdf' : 'text') : undefined}
+          />
+        ) : editionMode === 'pdf' && activePdf ? (
           <PdfView
             url={resolveMediaReadUrl(activePdf)}
             title={activePdf.title || bookTitle}

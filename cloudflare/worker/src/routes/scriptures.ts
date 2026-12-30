@@ -1,6 +1,7 @@
 import type { AuthUser, Env } from '../types';
 import { isUserAdmin } from '../auth';
 import { errorResponse, jsonResponse, readJsonBody, safeJsonParse } from '../utils';
+import { mapFilm, type FilmRow } from './films';
 
 interface ScriptureRow {
   id: string;
@@ -17,6 +18,13 @@ interface ScriptureRow {
   total_chapters: number;
   total_verses: number;
   pdf_count?: number;
+  film_count?: number;
+  film_duration_seconds?: number | null;
+  origin_country?: string | null;
+  era_label?: string | null;
+  estimated_read_minutes?: number | null;
+  source_license?: string | null;
+  source_url?: string | null;
   is_published: number;
   created_at: string;
   updated_at: string;
@@ -68,6 +76,19 @@ function mapScripture(row: ScriptureRow) {
     totalChapters: row.total_chapters,
     verses: row.total_verses,
     pdfCount: Number(row.pdf_count || 0),
+    filmCount: Number(row.film_count || 0),
+    filmDurationSeconds:
+      row.film_duration_seconds !== null && row.film_duration_seconds !== undefined
+        ? Number(row.film_duration_seconds)
+        : undefined,
+    originCountry: row.origin_country || 'India',
+    eraLabel: row.era_label || undefined,
+    estimatedReadMinutes:
+      row.estimated_read_minutes !== null && row.estimated_read_minutes !== undefined
+        ? Number(row.estimated_read_minutes)
+        : undefined,
+    sourceLicense: row.source_license || 'Public Domain',
+    sourceUrl: row.source_url || undefined,
     isPublished: row.is_published === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -145,22 +166,38 @@ export async function handleScripturesRoute(
   if (path === '/api/scriptures' && method === 'GET') {
     const url = new URL(request.url);
     const availableOnly = url.searchParams.get('available') === '1';
+    const originCountry = url.searchParams.get('originCountry');
+    const hasFilm = url.searchParams.get('hasFilm') === '1';
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (availableOnly) {
+      conditions.push(`s.is_published = 1 AND (
+        s.total_chapters > 0
+        OR s.total_verses > 0
+        OR EXISTS (SELECT 1 FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf')
+        OR EXISTS (SELECT 1 FROM book_films f WHERE f.scripture_id = s.id AND f.is_published = 1)
+      )`);
+    }
+    if (originCountry) {
+      conditions.push('s.origin_country = ?');
+      params.push(originCountry);
+    }
+    if (hasFilm) {
+      conditions.push('EXISTS (SELECT 1 FROM book_films f WHERE f.scripture_id = s.id AND f.is_published = 1)');
+    }
+
+    const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const sql = `
       SELECT s.*,
-        (SELECT COUNT(*) FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf') AS pdf_count
+        (SELECT COUNT(*) FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf') AS pdf_count,
+        (SELECT COUNT(*) FROM book_films f WHERE f.scripture_id = s.id AND f.is_published = 1) AS film_count,
+        (SELECT MIN(f.duration_seconds) FROM book_films f WHERE f.scripture_id = s.id AND f.is_published = 1 AND f.chapter_id IS NULL) AS film_duration_seconds
       FROM scriptures s
-      ${
-        availableOnly
-          ? `WHERE s.is_published = 1 AND (
-              s.total_chapters > 0
-              OR s.total_verses > 0
-              OR EXISTS (SELECT 1 FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf')
-            )`
-          : ''
-      }
+      ${whereSql}
       ORDER BY s.updated_at DESC, s.id ASC
     `;
-    const { results } = await env.DB.prepare(sql).all<ScriptureRow>();
+    const { results } = await env.DB.prepare(sql).bind(...params).all<ScriptureRow>();
     return jsonResponse({ scriptures: results.map(mapScripture) });
   }
 
@@ -175,8 +212,9 @@ export async function handleScripturesRoute(
     await env.DB.prepare(
       `INSERT INTO scriptures (
         id, slug, title_json, description_json, category, tradition, yuga,
-        author, cover_image, languages_json, tags_json, is_published
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        author, cover_image, languages_json, tags_json, is_published,
+        origin_country, era_label, estimated_read_minutes, source_license, source_url
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
         id,
@@ -190,7 +228,12 @@ export async function handleScripturesRoute(
         body.coverImage || '',
         JSON.stringify(body.languages || ['en', 'sa']),
         JSON.stringify(body.tags || []),
-        body.isPublished === false ? 0 : 1
+        body.isPublished === false ? 0 : 1,
+        body.originCountry || 'India',
+        body.eraLabel || null,
+        body.estimatedReadMinutes !== undefined ? Number(body.estimatedReadMinutes) : null,
+        body.sourceLicense || 'Public Domain',
+        body.sourceUrl || null
       )
       .run();
     return jsonResponse({ success: true, id });
@@ -430,7 +473,9 @@ export async function handleScripturesRoute(
       const withContent = url.searchParams.get('withContent') === '1';
       const row = await env.DB.prepare(
         `SELECT s.*,
-           (SELECT COUNT(*) FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf') AS pdf_count
+           (SELECT COUNT(*) FROM media m WHERE m.scripture_id = s.id AND m.file_type = 'pdf') AS pdf_count,
+           (SELECT COUNT(*) FROM book_films f WHERE f.scripture_id = s.id AND f.is_published = 1) AS film_count,
+           (SELECT MIN(f.duration_seconds) FROM book_films f WHERE f.scripture_id = s.id AND f.is_published = 1 AND f.chapter_id IS NULL) AS film_duration_seconds
          FROM scriptures s
          WHERE s.id = ? OR s.slug = ?`
       )
@@ -442,7 +487,7 @@ export async function handleScripturesRoute(
         return jsonResponse({ scripture: mapScripture(row) });
       }
 
-      const [chaptersRes, versesRes, mediaRes] = await Promise.all([
+      const [chaptersRes, versesRes, mediaRes, filmsRes] = await Promise.all([
         env.DB.prepare('SELECT * FROM chapters WHERE scripture_id = ? ORDER BY number ASC')
           .bind(row.id)
           .all<ChapterRow>(),
@@ -454,6 +499,11 @@ export async function handleScripturesRoute(
         )
           .bind(row.id)
           .all<Record<string, any>>(),
+        env.DB.prepare(
+          'SELECT * FROM book_films WHERE scripture_id = ? AND is_published = 1 ORDER BY sort_order ASC, created_at DESC'
+        )
+          .bind(row.id)
+          .all<FilmRow>(),
       ]);
 
       return jsonResponse({
@@ -472,6 +522,7 @@ export async function handleScripturesRoute(
           storagePath: m.storage_path || undefined,
           uploadedAt: m.uploaded_at,
         })),
+        films: filmsRes.results.map(mapFilm),
       });
     }
     if (method === 'PATCH') {
@@ -489,6 +540,11 @@ export async function handleScripturesRoute(
           author = COALESCE(?, author),
           cover_image = COALESCE(?, cover_image),
           tags_json = COALESCE(?, tags_json),
+          origin_country = COALESCE(?, origin_country),
+          era_label = COALESCE(?, era_label),
+          estimated_read_minutes = COALESCE(?, estimated_read_minutes),
+          source_license = COALESCE(?, source_license),
+          source_url = COALESCE(?, source_url),
           is_published = COALESCE(?, is_published),
           updated_at = datetime('now')
          WHERE id = ?`
@@ -502,6 +558,11 @@ export async function handleScripturesRoute(
           body.author ?? null,
           body.coverImage ?? null,
           body.tags ? JSON.stringify(body.tags) : null,
+          body.originCountry ?? null,
+          body.eraLabel ?? null,
+          body.estimatedReadMinutes !== undefined ? Number(body.estimatedReadMinutes) : null,
+          body.sourceLicense ?? null,
+          body.sourceUrl ?? null,
           body.isPublished === undefined ? null : body.isPublished ? 1 : 0,
           id
         )

@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, Users, BookOpen, MessageSquare, 
   Settings, Shield, Bell, Search, Menu, X,
-  LogOut, Sparkles, Database, FileText
+  LogOut, Sparkles, Database, FileText, Film
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -19,6 +19,7 @@ const ADMIN_NAV = [
   { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { name: 'Users', href: '/admin/users', icon: Users },
   { name: 'Scriptures', href: '/admin/cms/scriptures', icon: BookOpen },
+  { name: 'AI Films', href: '/admin/films', icon: Film },
   { name: 'Daily Wisdom', href: '/admin/cms/wisdom', icon: Sparkles },
   { name: 'Community', href: '/admin/community', icon: MessageSquare },
   { name: 'AI Control', href: '/admin/ai', icon: Database },

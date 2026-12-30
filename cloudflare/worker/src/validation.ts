@@ -34,6 +34,10 @@ export const LIMITS = {
   chatTitle: 200,
   chatMessage: 50_000,
   apiKey: 512,
+  filmTitle: 180,
+  filmSynopsis: 2000,
+  filmTakeawayCount: 8,
+  filmTakeawayLength: 300,
 } as const;
 
 // ---------- Strings ----------
@@ -136,6 +140,9 @@ export const AI_PROVIDERS = ['gemini', 'openai', 'claude'] as const;
 export const CHAT_ROLES = ['user', 'assistant'] as const;
 export const REPORT_TARGET_TYPES = ['post', 'comment'] as const;
 export const COMMENT_CONTENT_TYPES = ['post', 'blog', 'scripture'] as const;
+export const FILM_PROVIDERS = ['youtube', 'r2', 'stream'] as const;
+export const FILM_ASPECT_RATIOS = ['16:9', '9:16'] as const;
+export const FILM_LANGUAGES = ['en', 'hi', 'kn', 'sa'] as const;
 
 /** Stats a user may increment on their own profile, with the largest single increment allowed. */
 export const USER_STAT_RULES: Record<string, { maxIncrement: number }> = {

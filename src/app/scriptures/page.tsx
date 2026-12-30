@@ -6,7 +6,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Book, BookOpen, ChevronRight, FileText, Search } from 'lucide-react';
+import { Book, BookOpen, ChevronRight, FileText, Film, Globe, Search } from 'lucide-react';
+import { formatDuration, formatReadMinutes } from '@/lib/cloudflare/films';
 import { useRouter } from 'next/navigation';
 import { getScriptures } from '@/lib/scriptures/actions';
 import { useAuth } from '@/contexts/auth-context';
@@ -39,6 +40,8 @@ export default function ScripturesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEra, setSelectedEra] = useState<string>('all');
+  const [selectedFormat, setSelectedFormat] = useState<'all' | 'film' | 'pdf'>('all');
+  const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,6 +76,10 @@ export default function ScripturesPage() {
     }, 100);
   };
 
+  const availableCountries = Array.from(
+    new Set(scriptures.map((s) => s.originCountry || 'India').filter(Boolean))
+  ).sort();
+
   const filteredScriptures = scriptures.filter((scripture) => {
     const q = searchQuery.trim().toLowerCase();
     const matchesSearch =
@@ -80,10 +87,17 @@ export default function ScripturesPage() {
       scripture.title?.en?.toLowerCase().includes(q) ||
       scripture.author?.toLowerCase().includes(q) ||
       scripture.tradition?.toLowerCase().includes(q) ||
+      (scripture.originCountry || '').toLowerCase().includes(q) ||
       (scripture as any).category?.toLowerCase().includes(q);
     const scriptureEraStr = scripture.yuga?.toLowerCase() || '';
     const matchesEra = selectedEra === 'all' || scriptureEraStr.includes(selectedEra);
-    return matchesSearch && matchesEra;
+    const matchesCountry =
+      selectedCountry === 'all' || (scripture.originCountry || 'India') === selectedCountry;
+    const matchesFormat =
+      selectedFormat === 'all' ||
+      (selectedFormat === 'film' && (scripture.filmCount || 0) > 0) ||
+      (selectedFormat === 'pdf' && (scripture.pdfCount || 0) > 0);
+    return matchesSearch && matchesEra && matchesCountry && matchesFormat;
   });
 
   return (
@@ -119,6 +133,50 @@ export default function ScripturesPage() {
               </div>
             </div>
 
+            {/* Format & Country Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { id: 'all', label: 'All Books', icon: BookOpen },
+                  { id: 'film', label: 'Has AI Film', icon: Film },
+                  { id: 'pdf', label: 'PDF Books', icon: FileText },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  return (
+                    <Button
+                      key={tab.id}
+                      type="button"
+                      size="sm"
+                      variant={selectedFormat === tab.id ? 'default' : 'outline'}
+                      onClick={() => setSelectedFormat(tab.id as 'all' | 'film' | 'pdf')}
+                      className="h-8 text-xs gap-1.5 rounded-full"
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {tab.label}
+                    </Button>
+                  );
+                })}
+              </div>
+
+              {availableCountries.length > 1 && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Globe className="w-3.5 h-3.5 text-primary" />
+                  <select
+                    value={selectedCountry}
+                    onChange={(e) => setSelectedCountry(e.target.value)}
+                    className="h-8 rounded-full bg-card border border-border px-3 text-xs text-foreground"
+                  >
+                    <option value="all">All Countries</option>
+                    {availableCountries.map((country) => (
+                      <option key={country} value={country}>
+                        {country}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
             {isLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {[1, 2, 3].map((i) => (
@@ -133,6 +191,9 @@ export default function ScripturesPage() {
                 {filteredScriptures.map((scripture) => {
                   const pdfCount = scripture.pdfCount || 0;
                   const hasPdf = pdfCount > 0;
+                  const filmCount = scripture.filmCount || 0;
+                  const hasFilm = filmCount > 0;
+                  const readLabel = formatReadMinutes(scripture.estimatedReadMinutes);
                   return (
                     <button
                       key={scripture.id}
@@ -148,14 +209,24 @@ export default function ScripturesPage() {
                             tradition={(scripture as any).category || scripture.tradition}
                             imgClassName="group-hover:scale-105 transition-transform duration-300"
                           />
-                          {hasPdf && (
-                            <Badge className="absolute top-3 left-3 bg-primary text-primary-foreground font-semibold">
-                              <FileText className="w-3 h-3 mr-1" />
-                              PDF
-                            </Badge>
-                          )}
+                          <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                            {hasFilm && (
+                              <Badge className="bg-amber-600 text-white font-semibold gap-1">
+                                <Film className="w-3 h-3" />
+                                {formatDuration(scripture.filmDurationSeconds)} Film
+                              </Badge>
+                            )}
+                            {hasPdf && (
+                              <Badge className="bg-primary text-primary-foreground font-semibold">
+                                <FileText className="w-3 h-3 mr-1" />
+                                PDF
+                              </Badge>
+                            )}
+                          </div>
                           <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-background/90 border border-border text-xs font-medium text-foreground">
-                            {(scripture as any).category || scripture.tradition}
+                            {scripture.originCountry && scripture.originCountry !== 'India'
+                              ? scripture.originCountry
+                              : (scripture as any).category || scripture.tradition}
                           </span>
                         </div>
 
@@ -169,9 +240,11 @@ export default function ScripturesPage() {
                                 {scripture.title.sa}
                               </p>
                             )}
-                            {scripture.author && (
+                            {(scripture.author || readLabel) && (
                               <p className="text-xs text-muted-foreground mb-2">
-                                By {scripture.author}
+                                {scripture.author ? `By ${scripture.author}` : ''}
+                                {scripture.author && readLabel ? ' • ' : ''}
+                                {readLabel}
                               </p>
                             )}
                             <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
@@ -181,7 +254,14 @@ export default function ScripturesPage() {
 
                           <div className="flex items-center justify-between text-xs text-muted-foreground border-t border-border/60 pt-3">
                             <span className="flex items-center gap-1.5">
-                              {hasPdf ? (
+                              {hasFilm ? (
+                                <>
+                                  <Film className="w-3.5 h-3.5 text-amber-500" />
+                                  <span>
+                                    {filmCount} {filmCount === 1 ? 'AI Film' : 'AI Films'}
+                                  </span>
+                                </>
+                              ) : hasPdf ? (
                                 <>
                                   <FileText className="w-3.5 h-3.5 text-primary" />
                                   <span>
@@ -196,7 +276,7 @@ export default function ScripturesPage() {
                               )}
                             </span>
                             <span className="text-primary flex items-center gap-1 font-semibold">
-                              Open Book <ChevronRight className="w-3.5 h-3.5" />
+                              {hasFilm ? 'Watch / Read' : 'Open Book'} <ChevronRight className="w-3.5 h-3.5" />
                             </span>
                           </div>
                         </div>

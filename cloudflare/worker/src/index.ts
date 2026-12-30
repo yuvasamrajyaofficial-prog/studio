@@ -7,6 +7,7 @@ import { handleContentRoute } from './routes/content';
 import { handleAiRoute } from './routes/ai';
 import { handleStorageRoute } from './routes/storage';
 import { handleFeaturesRoute } from './routes/features';
+import { handleFilmsRoute } from './routes/films';
 
 const ROUTES = [
   handleStorageRoute,
@@ -14,6 +15,7 @@ const ROUTES = [
   handleUsersRoute,
   handleScripturesRoute,
   handleContentRoute,
+  handleFilmsRoute,
   handleAiRoute,
 ];
 

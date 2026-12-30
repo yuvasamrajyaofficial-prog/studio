@@ -228,7 +228,16 @@ export async function cfFetch<T = any>(path: string, options: CfFetchOptions = {
     if (isCacheableGet && ttlMs > 0) {
       writeCachedEntry(cacheKey, payload, ttlMs);
     } else if (method !== 'GET') {
-      invalidateCfCache(getResourcePrefix(normalizedPath));
+      const prefix = getResourcePrefix(normalizedPath);
+      invalidateCfCache(prefix);
+      // Cross-resource invalidations so UI updates immediately after mutations.
+      if (prefix === '/api/films' || prefix === '/api/media' || prefix === '/api/chapters' || prefix === '/api/verses') {
+        invalidateCfCache('/api/scriptures');
+      } else if (prefix === '/api/sadhana' || prefix === '/api/progress') {
+        invalidateCfCache('/api/users');
+      } else if (prefix === '/api/comments') {
+        invalidateCfCache('/api/posts');
+      }
     }
 
     return payload;

@@ -11,6 +11,7 @@ export function Footer() {
             <h3 className="font-headline text-lg font-bold text-primary mb-4">Resources</h3>
             <ul className="space-y-3 text-sm text-muted-foreground font-body">
               <li><Link href="/scriptures" className="hover:text-primary transition-colors">Scripture Library</Link></li>
+              <li><Link href="/films" className="hover:text-primary transition-colors">AI Book Films</Link></li>
               <li><Link href="/blogs" className="hover:text-primary transition-colors">Blogs & Articles</Link></li>
               <li><Link href="/community" className="hover:text-primary transition-colors">Community</Link></li>
               <li><Link href="/cosmos" className="hover:text-primary transition-colors">Your Cosmos</Link></li>

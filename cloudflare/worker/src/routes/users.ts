@@ -292,6 +292,7 @@ export async function handleUsersRoute(
       await env.DB.batch([
         env.DB.prepare('DELETE FROM storage_assets WHERE owner_uid = ?').bind(uid),
         env.DB.prepare('DELETE FROM reading_progress WHERE user_id = ?').bind(uid),
+        env.DB.prepare('DELETE FROM watch_progress WHERE user_id = ?').bind(uid),
         env.DB.prepare('DELETE FROM bookmarks WHERE user_id = ?').bind(uid),
         env.DB.prepare('DELETE FROM sadhana_logs WHERE user_id = ?').bind(uid),
         env.DB.prepare('DELETE FROM user_ai_settings WHERE user_id = ?').bind(uid),
