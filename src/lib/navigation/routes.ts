@@ -26,6 +26,11 @@ export function getBlogHref(slug: string): string {
   return `/blogs/${encodeURIComponent(slug)}`;
 }
 
+export function isBookReaderPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return pathname.startsWith('/scriptures/') && pathname !== '/scriptures/';
+}
+
 const CHROME_HIDDEN_PREFIXES = [
   '/login',
   '/register',
@@ -38,6 +43,7 @@ const CHROME_HIDDEN_PREFIXES = [
 
 export function shouldHideMobileChrome(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
+  if (isBookReaderPath(pathname)) return true;
   if (pathname.includes('/chapter/')) return true;
   return CHROME_HIDDEN_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),

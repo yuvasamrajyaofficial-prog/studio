@@ -10,6 +10,7 @@ import type { Scripture } from '@/types/scripture';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { isBookReaderPath } from '@/lib/navigation/routes';
 
 export default function ScriptureLayout({
   children,
@@ -22,8 +23,7 @@ export default function ScriptureLayout({
   const pathname = usePathname();
 
   const isMainPage = pathname === '/scriptures';
-  const isReadingMode =
-    pathname.includes('/chapter/') || pathname.startsWith('/scriptures/view');
+  const isReadingMode = isBookReaderPath(pathname);
 
   useEffect(() => {
     let active = true;
@@ -42,14 +42,14 @@ export default function ScriptureLayout({
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-background overflow-hidden">
+    <div className={cn('min-h-screen flex flex-col bg-background', isMainPage && 'overflow-hidden')}>
       <Header />
 
       <main
         className={cn(
-          'flex-1 flex overflow-hidden relative',
+          'flex-1 flex relative',
           isReadingMode ? 'min-h-screen pt-0 pb-0' : 'pt-header pb-16 md:pb-0',
-          isMainPage ? 'md:h-screen' : 'min-h-screen'
+          isMainPage ? 'md:h-screen overflow-hidden' : 'min-h-screen'
         )}
       >
         {/* Sidebar shown only on main /scriptures bookshelf (hidden inside an open Book) */}
@@ -99,8 +99,10 @@ export default function ScriptureLayout({
         )}
 
         {/* Main Content */}
-        <div className="flex-1 relative bg-background overflow-y-auto">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 pointer-events-none" />
+        <div className={cn('flex-1 relative bg-background', isMainPage ? 'overflow-y-auto' : 'overflow-visible')}>
+          {!isReadingMode && (
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-accent/5 pointer-events-none" />
+          )}
           <div className="min-h-full w-full relative">{children}</div>
         </div>
       </main>

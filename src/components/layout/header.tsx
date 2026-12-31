@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { isAdminProfile } from "@/lib/admin-config";
 import { BackButton } from "../ui/back-button";
 import { cn } from "@/lib/utils";
+import { isBookReaderPath } from "@/lib/navigation/routes";
 
 export function Header() {
   const pathname = usePathname();
@@ -27,8 +28,7 @@ export function Header() {
   const [isVisible, setIsVisible] = useState(true);
   const lastScrollYRef = useRef(0);
 
-  const isReadingMode =
-    pathname.includes("/chapter/") || pathname.startsWith("/scriptures/view");
+  const isReadingMode = isBookReaderPath(pathname);
 
   useEffect(() => {
     const controlHeader = () => {

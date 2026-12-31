@@ -458,35 +458,35 @@ export function BookReader({
   );
 
   const pathname = usePathname();
-  const standaloneReader =
-    Boolean(pathname?.startsWith('/scriptures/view') || pathname?.includes('/chapter/'));
+  const standaloneReader = true;
 
   return (
     <div className={cn('min-h-screen flex flex-col transition-colors duration-300', stageSurface)}>
-      {/* Top Book Navigation Bar */}
+      {/* Single Compact Sticky Top Book Navigation Bar */}
       <div
         className={cn(
-          'bg-background/95 backdrop-blur-md border-b border-border/60 sticky z-30',
-          standaloneReader ? 'top-0 pt-safe' : 'top-16'
+          'bg-background/95 backdrop-blur-md border-b border-border/60 sticky top-0 pt-safe z-40'
         )}
       >
-        <div className="container mx-auto px-4 py-3 max-w-7xl flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button variant="ghost" size="sm" asChild>
+        <div className="mx-auto px-3 sm:px-5 py-2.5 max-w-[1440px] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-none">
+            <Button variant="ghost" size="sm" asChild className="px-2 shrink-0 h-8">
               <Link href="/scriptures">
-                <ArrowLeft className="w-4 h-4 mr-1.5" />
-                All Books
+                <ArrowLeft className="w-4 h-4 sm:mr-1.5" />
+                <span className="hidden sm:inline">Library</span>
               </Link>
             </Button>
-            <div className="min-w-0">
-              <h1 className="font-headline font-bold text-lg text-foreground truncate">{bookTitle}</h1>
-              <p className="text-xs text-muted-foreground truncate">
+            <div className="min-w-0 flex-1">
+              <h1 className="font-headline font-bold text-sm sm:text-base md:text-lg text-foreground truncate leading-tight">
+                {bookTitle}
+              </h1>
+              <p className="text-[11px] sm:text-xs text-muted-foreground truncate leading-tight">
                 {scripture.author ? `By ${scripture.author}` : scripture.tradition || 'MALOLA Library'}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
             {/* Edition switcher: PDF / Text / AI Short Film */}
             {(Number(hasPdf) + Number(hasText) + Number(hasFilms) > 1) && (
               <div className="flex rounded-lg border border-border/60 p-0.5 bg-muted/40">
@@ -531,7 +531,7 @@ export function BookReader({
               <select
                 value={activePdfIndex}
                 onChange={(e) => setActivePdfIndex(Number(e.target.value))}
-                className="h-8 rounded-md bg-muted/50 border border-border/60 px-2.5 text-xs text-foreground"
+                className="h-8 max-w-[160px] sm:max-w-[240px] rounded-md bg-muted/50 border border-border/60 px-2 text-xs text-foreground truncate"
               >
                 {pdfBooks.map((pdf, idx) => (
                   <option key={pdf.id || idx} value={idx}>
@@ -550,7 +550,7 @@ export function BookReader({
                 className="h-8 text-xs gap-1.5"
               >
                 <List className="w-3.5 h-3.5" />
-                Contents ({chapters.length})
+                <span className="hidden sm:inline">Contents</span> ({chapters.length})
               </Button>
             )}
 
@@ -558,11 +558,12 @@ export function BookReader({
               variant="outline"
               size="sm"
               onClick={handleBookmarkCurrentPage}
-              className="h-8 text-xs gap-1.5"
+              className="h-8 px-2.5 text-xs gap-1.5"
               title="Bookmark current page"
+              aria-label="Bookmark current page"
             >
               <Bookmark className="w-3.5 h-3.5 text-primary" />
-              Bookmark Page
+              <span className="hidden md:inline">Bookmark</span>
             </Button>
 
             {bookmarks.length > 0 && (
@@ -651,7 +652,12 @@ export function BookReader({
       </div>
 
         {/* Main Book Reading Stage */}
-      <div className="flex-1 container mx-auto px-3 md:px-6 py-6 md:py-8 max-w-6xl">
+      <div
+        className={cn(
+          'flex-1 w-full mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 md:py-6 pb-8',
+          editionMode === 'pdf' ? 'max-w-[1480px]' : 'max-w-6xl'
+        )}
+      >
         {editionMode === 'film' && hasFilms ? (
           <ScriptureFilmPlayer
             films={films}

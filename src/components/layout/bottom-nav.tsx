@@ -8,8 +8,8 @@ import { shouldHideMobileChrome } from "@/lib/navigation/routes";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/scriptures", label: "Scriptures", icon: BookOpen },
-  { href: "/cosmos", label: "Cosmos", icon: Compass },
+  { href: "/scriptures", label: "Library", icon: BookOpen },
+  { href: "/cosmos", label: "Sanctuary", icon: Compass },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
