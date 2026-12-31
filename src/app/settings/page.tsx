@@ -451,7 +451,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <Label>Reading Reminders</Label>
-                  <p className="text-sm text-muted-foreground">Remind me to continue Sadhana & reading</p>
+                  <p className="text-sm text-muted-foreground">Remind me to continue my daily practice &amp; reading</p>
                 </div>
                 <Switch checked={notifReadingReminders} onCheckedChange={setNotifReadingReminders} />
               </div>
@@ -459,7 +459,7 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <Label>Community Updates</Label>
-                  <p className="text-sm text-muted-foreground">Replies and discussions in Soul Circles</p>
+                  <p className="text-sm text-muted-foreground">Replies and discussions in Community Circles</p>
                 </div>
                 <Switch checked={notifCommunityUpdates} onCheckedChange={setNotifCommunityUpdates} />
               </div>
@@ -601,7 +601,7 @@ export default function SettingsPage() {
               <div>
                 <Label>Download Your Data</Label>
                 <p className="text-sm text-muted-foreground mb-2">
-                  Export your profile, reading progress, bookmarks, Sadhana logs, chat history, and posts as JSON.
+                  Export your profile, reading progress, bookmarks, daily practice logs, chat history, and posts as JSON.
                 </p>
                 <Button variant="outline" className="gap-2" onClick={handleExportData} disabled={exporting}>
                   {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}

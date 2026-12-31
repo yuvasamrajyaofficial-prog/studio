@@ -211,11 +211,11 @@ export default function UserManagement() {
                 <div className="mt-2 space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tradition:</span>
-                    <span>{selectedUser?.culturalContext?.tradition || 'Vedic'}</span>
+                    <span>{selectedUser?.culturalContext?.tradition || 'Universal'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Country:</span>
-                    <span>{selectedUser?.culturalContext?.country || 'India'}</span>
+                    <span>{selectedUser?.culturalContext?.country || 'Global'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Languages:</span>

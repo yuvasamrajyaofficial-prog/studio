@@ -26,6 +26,18 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { formatDistanceToNow } from "date-fns";
+import { getBlogHref } from "@/lib/navigation/routes";
+
+function formatCreated(value: any): string {
+  if (!value) return "Just now";
+  const d =
+    typeof value?.toDate === "function"
+      ? value.toDate()
+      : typeof value?.seconds === "number"
+        ? new Date(value.seconds * 1000)
+        : new Date(value);
+  return Number.isNaN(d.getTime()) ? "Just now" : formatDistanceToNow(d, { addSuffix: true });
+}
 
 interface BlogListProps {
   blogs: BlogPost[];
@@ -54,7 +66,7 @@ export function BlogList({ blogs, onEdit, onDelete }: BlogListProps) {
   }
 
   return (
-    <div className="border rounded-lg overflow-hidden">
+    <div className="border rounded-lg overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
@@ -78,15 +90,13 @@ export function BlogList({ blogs, onEdit, onDelete }: BlogListProps) {
                 </Badge>
               </TableCell>
               <TableCell>{blog.author}</TableCell>
-              <TableCell className="text-sm text-muted-foreground">
-                {blog.createdAt?.seconds 
-                  ? formatDistanceToNow(new Date(blog.createdAt.seconds * 1000), { addSuffix: true }) 
-                  : "Just now"}
+              <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                {formatCreated(blog.createdAt)}
               </TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end gap-2">
                    <Button variant="ghost" size="icon" asChild title="View">
-                    <Link href={`/blogs/${blog.slug || blog.id}`} target="_blank">
+                    <Link href={getBlogHref(blog.slug || blog.id)} target="_blank">
                       <Eye className="w-4 h-4" />
                     </Link>
                   </Button>

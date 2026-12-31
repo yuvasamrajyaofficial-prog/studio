@@ -178,9 +178,9 @@ export default function WisdomScheduler() {
               </div>
 
               <div className="space-y-2">
-                <Label>Daily Sadhana Practice Prompt (Optional)</Label>
+                <Label>Daily Practice Prompt (Optional)</Label>
                 <Textarea 
-                  placeholder="e.g. Practice 5 minutes of mindful Nadi Shodhana breathing before starting your workday."
+                  placeholder="e.g. Take 5 quiet minutes to reflect on one thing within your control today."
                   value={sadhana}
                   onChange={e => setSadhana(e.target.value)}
                   className="bg-muted/20 border-border/50 h-20"
@@ -200,7 +200,7 @@ export default function WisdomScheduler() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input 
-            placeholder="Search scheduled wisdom by quote, author, or sadhana..." 
+            placeholder="Search scheduled wisdom by quote, author, or prompt..." 
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="pl-10 bg-muted/20 border-border/50 text-foreground"
@@ -247,7 +247,7 @@ export default function WisdomScheduler() {
                   <div className="p-3 rounded-lg bg-primary/5 border border-primary/10 text-xs text-foreground/80 flex items-start gap-2 mb-4">
                     <Flame className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold text-accent">Daily Sadhana: </span>
+                      <span className="font-bold text-accent">Daily Practice: </span>
                       {entry.sadhana}
                     </div>
                   </div>
@@ -275,7 +275,7 @@ export default function WisdomScheduler() {
           <Sparkles className="w-12 h-12 text-primary/40 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-foreground">No wisdom entries scheduled</h3>
           <p className="text-muted-foreground text-sm">
-            {searchQuery ? "No entries match your search." : "Schedule daily quotes and sadhanas for seekers."}
+            {searchQuery ? "No entries match your search." : "Schedule daily quotes and reflection prompts for readers."}
           </p>
         </div>
       )}

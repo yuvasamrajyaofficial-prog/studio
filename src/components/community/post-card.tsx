@@ -31,6 +31,7 @@ import {
   deleteComment,
   deletePost,
   getComments,
+  hasUserLiked,
   likePost,
   reportPost,
   updatePost,
@@ -80,6 +81,17 @@ export function PostCard({ post, onPostDeleted, onPostUpdated }: PostCardProps) 
     setCommentsCount(post.commentsCount || 0);
     setEditContent(post.content);
   }, [post]);
+
+  useEffect(() => {
+    if (!user || !post.id) return;
+    let cancelled = false;
+    hasUserLiked(post.id, user.uid).then((liked) => {
+      if (!cancelled) setIsLiked(liked);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id, user]);
 
   const canModify =
     Boolean(user) && (user?.uid === post.authorId || userProfile?.role === 'admin' || userProfile?.isAdmin);

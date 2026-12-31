@@ -32,6 +32,7 @@ export default function ChapterEditorPage() {
   const [verses, setVerses] = useState<Verse[]>([]);
   const [expandedVerse, setExpandedVerse] = useState<string | null>(null);
   const [savingChapter, setSavingChapter] = useState(false);
+  const [savingVerseId, setSavingVerseId] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -88,13 +89,25 @@ export default function ChapterEditorPage() {
     }
   };
 
-  const handleUpdateVerse = async (verseId: string, data: Partial<Verse>) => {
+  const updateVerseLocal = (verseId: string, patch: Partial<Verse>) => {
+    setVerses((prev) => prev.map((v) => (v.id === verseId ? ({ ...v, ...patch } as Verse) : v)));
+  };
+
+  const handleSaveVerse = async (verse: Verse) => {
+    setSavingVerseId(verse.id);
     try {
-      await updateVerse(scriptureId, chapterId, verseId, data);
-      setVerses(prev => prev.map(v => v.id === verseId ? { ...v, ...data } as Verse : v));
-      toast({ title: "Saved", description: "Verse updated." });
+      await updateVerse(scriptureId, chapterId, verse.id, {
+        text: verse.text,
+        translations: verse.translations,
+        commentary: verse.commentary,
+        meaning: verse.meaning,
+        audioUrl: verse.audioUrl,
+      });
+      toast({ title: "Saved", description: `Verse ${verse.number} updated.` });
     } catch (error) {
       toast({ title: "Error", description: "Failed to save verse.", variant: "destructive" });
+    } finally {
+      setSavingVerseId(null);
     }
   };
 
@@ -162,14 +175,25 @@ export default function ChapterEditorPage() {
               />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>Chapter Summary (Kannada / English)</Label>
-            <Textarea 
-              value={chapter.summary?.kn || chapter.summary?.en || ''} 
-              onChange={e => setChapter({...chapter, summary: {...chapter.summary!, kn: e.target.value}})}
-              className="bg-muted/20 border-border/50 h-20"
-              placeholder="ಅಧ್ಯಾಯದ ಸಾರಾಂಶ (Chapter Summary)..."
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Chapter Summary (English)</Label>
+              <Textarea 
+                value={chapter.summary?.en || ''} 
+                onChange={e => setChapter({...chapter, summary: {...chapter.summary, en: e.target.value}})}
+                className="bg-muted/20 border-border/50 h-20"
+                placeholder="Brief chapter summary in English..."
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Chapter Summary (Kannada - ಕನ್ನಡ)</Label>
+              <Textarea 
+                value={chapter.summary?.kn || ''} 
+                onChange={e => setChapter({...chapter, summary: {...chapter.summary, en: chapter.summary?.en || '', kn: e.target.value}})}
+                className="bg-muted/20 border-border/50 h-20"
+                placeholder="ಅಧ್ಯಾಯದ ಸಾರಾಂಶ..."
+              />
+            </div>
           </div>
           <Button onClick={handleSaveChapter} disabled={savingChapter} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground">
             {savingChapter ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
@@ -214,7 +238,7 @@ export default function ChapterEditorPage() {
                       <Label>Original Shloka (Sanskrit / Kannada / Devanagari Script)</Label>
                       <Textarea 
                         value={verse.text.original || ''} 
-                        onChange={e => handleUpdateVerse(verse.id, { text: { ...verse.text, original: e.target.value } })}
+                        onChange={e => updateVerseLocal(verse.id, { text: { ...verse.text, original: e.target.value } })}
                         className="bg-muted/20 border-border/50 font-devanagari h-28"
                         placeholder="e.g. नैनं छिन्दन्ति शस्त्राणि..."
                       />
@@ -223,7 +247,7 @@ export default function ChapterEditorPage() {
                       <Label>Transliteration (Latin Script)</Label>
                       <Textarea 
                         value={verse.text.transliteration || ''} 
-                        onChange={e => handleUpdateVerse(verse.id, { text: { ...verse.text, transliteration: e.target.value } })}
+                        onChange={e => updateVerseLocal(verse.id, { text: { ...verse.text, transliteration: e.target.value } })}
                         className="bg-muted/20 border-border/50 h-28"
                         placeholder="e.g. nainam chhindanti shastrani..."
                       />
@@ -239,59 +263,59 @@ export default function ChapterEditorPage() {
                     
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="space-y-2">
-                        <Label className="text-xs text-amber-400 font-bold">Kannada Translation (ಕನ್ನಡ)</Label>
-                        <Textarea 
-                          value={verse.translations.kn || ''} 
-                          onChange={e => handleUpdateVerse(verse.id, { translations: { ...verse.translations, kn: e.target.value } })}
-                          className="bg-muted/20 border-border/50 h-24 text-sm"
-                          placeholder="ಆತ್ಮವನ್ನು ಆಯುಧಗಳು ಕತ್ತರಿಸಲಾರವು..."
-                        />
-                      </div>
-                      <div className="space-y-2">
                         <Label className="text-xs text-blue-400 font-bold">English Translation</Label>
                         <Textarea 
                           value={verse.translations.en || ''} 
-                          onChange={e => handleUpdateVerse(verse.id, { translations: { ...verse.translations, en: e.target.value } })}
+                          onChange={e => updateVerseLocal(verse.id, { translations: { ...verse.translations, en: e.target.value } })}
                           className="bg-muted/20 border-border/50 h-24 text-sm"
-                          placeholder="Weapons cannot cleave the soul..."
+                          placeholder="English translation..."
                         />
                       </div>
                       <div className="space-y-2">
                         <Label className="text-xs text-orange-400 font-bold">Hindi Translation (हिंदी)</Label>
                         <Textarea 
                           value={verse.translations.hi || ''} 
-                          onChange={e => handleUpdateVerse(verse.id, { translations: { ...verse.translations, hi: e.target.value } })}
+                          onChange={e => updateVerseLocal(verse.id, { translations: { ...verse.translations, hi: e.target.value } })}
                           className="bg-muted/20 border-border/50 h-24 text-sm"
-                          placeholder="अस्त्र-शस्त्र आत्मा को काट नहीं सकते..."
+                          placeholder="हिंदी अनुवाद..."
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-xs text-amber-400 font-bold">Kannada Translation (ಕನ್ನಡ)</Label>
+                        <Textarea 
+                          value={verse.translations.kn || ''} 
+                          onChange={e => updateVerseLocal(verse.id, { translations: { ...verse.translations, kn: e.target.value } })}
+                          className="bg-muted/20 border-border/50 h-24 text-sm"
+                          placeholder="ಕನ್ನಡ ಅನುವಾದ..."
                         />
                       </div>
                     </div>
                   </div>
 
-                  {/* Multi-Language Commentaries / Bhashya */}
+                  {/* Multi-Language Commentaries */}
                   <div className="space-y-3 p-4 bg-purple-500/5 rounded-xl border border-purple-500/20">
                     <h4 className="text-sm font-semibold text-purple-400 flex items-center gap-2">
                       <BookOpen className="w-4 h-4" />
-                      Philosophical Commentary / Bhashya (ಭಾಷ್ಯ)
+                      Philosophical Commentary
                     </h4>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label className="text-xs text-purple-300">Kannada Commentary (ಕನ್ನಡ ಭಾಷ್ಯ)</Label>
+                        <Label className="text-xs text-purple-300">English Commentary</Label>
                         <Textarea 
-                          value={verse.commentary?.kn || ''} 
-                          onChange={e => handleUpdateVerse(verse.id, { commentary: { ...verse.commentary, kn: e.target.value } })}
+                          value={verse.commentary?.en || ''} 
+                          onChange={e => updateVerseLocal(verse.id, { commentary: { ...verse.commentary, en: e.target.value } })}
                           className="bg-muted/20 border-border/50 h-28 text-sm"
-                          placeholder="ಜ್ಞಾನಿಗಳ ಆಳವಾದ ತಾತ್ಪರ್ಯ ವಿವರಣೆ..."
+                          placeholder="Detailed philosophical commentary..."
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-xs text-purple-300">English Commentary (Bhashya)</Label>
+                        <Label className="text-xs text-purple-300">Kannada Commentary (ಕನ್ನಡ)</Label>
                         <Textarea 
-                          value={verse.commentary?.en || ''} 
-                          onChange={e => handleUpdateVerse(verse.id, { commentary: { ...verse.commentary, en: e.target.value } })}
+                          value={verse.commentary?.kn || ''} 
+                          onChange={e => updateVerseLocal(verse.id, { commentary: { ...verse.commentary, kn: e.target.value } })}
                           className="bg-muted/20 border-border/50 h-28 text-sm"
-                          placeholder="Detailed philosophical commentary..."
+                          placeholder="ವಿವರಣೆ..."
                         />
                       </div>
                     </div>
@@ -301,17 +325,25 @@ export default function ChapterEditorPage() {
                   <div className="space-y-2">
                     <Label className="flex items-center gap-1.5">
                       <Volume2 className="w-4 h-4 text-cyan-400" />
-                      Audio Recitation MP3 URL (ಶ್ರವಣ ಧ್ವನಿ)
+                      Audio Recitation MP3 URL
                     </Label>
                     <Input 
                       value={verse.audioUrl || ''} 
-                      onChange={e => handleUpdateVerse(verse.id, { audioUrl: e.target.value })}
+                      onChange={e => updateVerseLocal(verse.id, { audioUrl: e.target.value })}
                       className="bg-muted/20 border-border/50"
-                      placeholder="https://example.com/audio/gita-ch2-v23.mp3"
+                      placeholder="https://example.com/audio/verse-1.mp3"
                     />
                   </div>
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <Button
+                      size="sm"
+                      disabled={savingVerseId === verse.id}
+                      onClick={(e) => { e.stopPropagation(); handleSaveVerse(verse); }}
+                    >
+                      {savingVerseId === verse.id ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                      Save Verse {verse.number}
+                    </Button>
                     <Button 
                       size="sm" 
                       variant="destructive" 

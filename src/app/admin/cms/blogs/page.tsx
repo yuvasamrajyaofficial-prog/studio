@@ -99,20 +99,26 @@ export default function BlogManagement() {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="w-8 h-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading articles from Firestore...</p>
+          <p className="text-sm text-muted-foreground">Loading articles...</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {filteredBlogs.map((blog) => {
-            const formattedDate = blog.createdAt?.toDate 
-              ? blog.createdAt.toDate().toLocaleDateString() 
-              : 'Recent';
+            const rawDate = blog.createdAt?.toDate
+              ? blog.createdAt.toDate()
+              : blog.createdAt
+                ? new Date(blog.createdAt)
+                : null;
+            const formattedDate =
+              rawDate && !Number.isNaN(rawDate.getTime())
+                ? rawDate.toLocaleDateString()
+                : 'Recent';
             const isPublished = blog.published !== false;
 
             return (
               <Card key={blog.id} className="bg-card/50 border-border/50 text-foreground p-4 hover:bg-muted/20 transition-colors">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
                       <FileText className="w-5 h-5 text-primary" />
                     </div>
