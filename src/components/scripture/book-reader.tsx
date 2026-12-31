@@ -18,6 +18,8 @@ import {
   Bookmark,
   Trash2,
   Film,
+  ExternalLink,
+  Scale,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ShareButton } from '@/components/social/share-button';
@@ -66,6 +68,10 @@ interface BookScripture {
   tradition?: string;
   yuga?: string;
   coverImage?: string;
+  originCountry?: string;
+  eraLabel?: string;
+  sourceLicense?: string;
+  sourceUrl?: string;
 }
 
 interface BookReaderProps {
@@ -817,6 +823,35 @@ export function BookReader({
             <Button asChild>
               <Link href="/scriptures">Browse Available Books</Link>
             </Button>
+          </div>
+        )}
+
+        {/* Edition Source & License Attribution */}
+        {(scripture.sourceLicense || scripture.sourceUrl || scripture.originCountry || scripture.eraLabel) && (
+          <div className="mt-6 px-4 py-3 rounded-xl bg-background/80 backdrop-blur-sm border border-border/50 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
+                <Scale className="w-3.5 h-3.5 text-primary" />
+                {scripture.sourceLicense || 'Public Domain'}
+              </span>
+              {scripture.originCountry && (
+                <span>Origin: {scripture.originCountry}</span>
+              )}
+              {scripture.eraLabel && (
+                <span>Era: {scripture.eraLabel}</span>
+              )}
+            </div>
+            {scripture.sourceUrl && (
+              <a
+                href={scripture.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+              >
+                View Source Edition
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
         )}
       </div>

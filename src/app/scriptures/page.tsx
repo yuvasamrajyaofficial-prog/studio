@@ -247,9 +247,14 @@ export default function ScripturesPage() {
                                 {readLabel}
                               </p>
                             )}
-                            <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
+                            <p className="text-sm text-muted-foreground line-clamp-2 mb-3">
                               {scripture.description?.en || 'Open volume to begin reading.'}
                             </p>
+                            {scripture.sourceLicense && (
+                              <p className="text-[11px] text-muted-foreground/85 mb-3 truncate">
+                                Source: {scripture.sourceLicense}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex items-center justify-between text-xs text-muted-foreground border-t border-border/60 pt-3">
