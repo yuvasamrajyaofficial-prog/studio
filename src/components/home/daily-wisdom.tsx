@@ -7,11 +7,11 @@ import { cn } from '@/lib/utils';
 
 const DEFAULT_QUOTE = {
   quote:
-    'You have a right to perform your prescribed duty, but you are not entitled to the fruits of action. Never consider yourself the cause of the results of your activities, and never be attached to not doing your duty.',
-  author: 'Lord Krishna',
-  source: 'Bhagavad Gita 2.47',
+    'You have power over your mind — not outside events. Realize this, and you will find strength.',
+  author: 'Marcus Aurelius',
+  source: 'Meditations (Book IV)',
   sadhana:
-    'Reflect on one action today that you will perform with total dedication, offering the outcome without attachment.',
+    'Pause once today when something bothers you. Separate what you control from what you do not, and put your energy only into the former.',
 };
 
 export function DailyWisdom() {
@@ -67,7 +67,7 @@ export function DailyWisdom() {
       <div className="container mx-auto px-4">
         <div className="max-w-3xl mx-auto">
           <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-3 text-center">
-            Daily Verse &amp; Contemplation
+            Daily Reflection
           </p>
 
           <blockquote className="font-headline text-lg sm:text-xl md:text-2xl text-foreground leading-relaxed text-center mb-4">

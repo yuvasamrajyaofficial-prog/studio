@@ -237,7 +237,7 @@ export default function ProfilePage() {
 
       <div className="relative z-10 container mx-auto px-4 py-6 md:py-8 max-w-6xl flex-1 pt-header pb-24 md:pb-12">
         <div className="mb-6 flex items-center justify-between">
-          <BackButton label="Back to Cosmos" href="/cosmos" />
+          <BackButton label="Back to Sanctuary" href="/cosmos" />
           <Button
             variant="outline"
             size="sm"
@@ -296,13 +296,13 @@ export default function ProfilePage() {
                   <div className="text-2xl font-bold text-amber-400">
                     {profile.karmaMeter?.level || 1}
                   </div>
-                  <div className="text-xs text-muted-foreground">Karma Level</div>
+                  <div className="text-xs text-muted-foreground">Growth Level</div>
                 </div>
                 <div>
                   <div className="text-2xl font-bold text-purple-400">
                     {profile.karmaMeter?.points ?? profile.karma ?? 0}
                   </div>
-                  <div className="text-xs text-muted-foreground">Karma Points</div>
+                  <div className="text-xs text-muted-foreground">Wisdom Points</div>
                 </div>
                 <div>
                   <div className="text-2xl font-bold text-blue-400">
@@ -314,7 +314,7 @@ export default function ProfilePage() {
                   <div className="text-2xl font-bold text-green-400">
                     {sadhana?.currentStreak || 0}d
                   </div>
-                  <div className="text-xs text-muted-foreground">Sadhana Streak</div>
+                  <div className="text-xs text-muted-foreground">Practice Streak</div>
                 </div>
               </div>
             </div>
@@ -344,7 +344,7 @@ export default function ProfilePage() {
                   Personal & Cultural Context
                 </h2>
                 <Button asChild variant="outline" size="sm">
-                  <Link href="/onboarding">Update Onboarding</Link>
+                  <Link href="/soul-id">Update Profile</Link>
                 </Button>
               </div>
 
@@ -399,7 +399,7 @@ export default function ProfilePage() {
             <Card className="bg-card/50 border-border/50 backdrop-blur-xl p-6 rounded-3xl">
               <h2 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-purple-400" />
-                Karma Meter
+                Reflection Meter
               </h2>
               <div className="space-y-4">
                 <div>
@@ -541,7 +541,7 @@ export default function ProfilePage() {
               {sadhana && sadhana.logs.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <Flame className="w-4 h-4 text-amber-400" /> Recent Sadhana Logs
+                    <Flame className="w-4 h-4 text-amber-400" /> Recent Practice Logs
                   </h3>
                   {sadhana.logs.slice(0, 3).map((log) => (
                     <div key={log.id} className="flex items-center justify-between p-3 rounded-xl bg-muted/30 text-sm">
@@ -554,7 +554,7 @@ export default function ProfilePage() {
 
               {readingProgress.length === 0 && (!sadhana || sadhana.logs.length === 0) && (
                 <div className="text-center text-sm text-muted-foreground py-4">
-                  Open a sacred scripture or log daily Sadhana from your Dashboard to see live progress here.
+                  Open a book or log a daily reflection from your Dashboard to see live progress here.
                 </div>
               )}
             </Card>
@@ -609,7 +609,7 @@ export default function ProfilePage() {
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Cosmic Profile</DialogTitle>
+            <DialogTitle>Edit Profile</DialogTitle>
             <DialogDescription>
               Update your display name, short bio, or upload a profile portrait.
             </DialogDescription>
@@ -625,12 +625,12 @@ export default function ProfilePage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit-bio">Spiritual Bio</Label>
+              <Label htmlFor="edit-bio">Short Bio</Label>
               <Input
                 id="edit-bio"
                 value={editBio}
                 onChange={(e) => setEditBio(e.target.value)}
-                placeholder="Advaita & Gita seeker..."
+                placeholder="Exploring world philosophy, mindfulness, and classic books..."
               />
             </div>
             <div className="space-y-2">

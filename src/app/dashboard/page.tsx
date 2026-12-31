@@ -98,19 +98,19 @@ export default function DashboardPage() {
     setCheckingIn(true);
     try {
       const res = await checkInSadhana({
-        title: 'Daily Sadhana & Mindfulness',
+        title: 'Daily Reflection & Mindfulness',
         durationMinutes: 15,
       });
       if (res.alreadyCompleted) {
-        toast.info("You already checked in for today's Sadhana");
+        toast.info("You already checked in for today's practice");
       } else {
-        toast.success(`Sadhana logged! +${res.karmaAwarded} Karma Points`);
+        toast.success(`Daily practice logged! +${res.karmaAwarded} Wisdom Points`);
       }
       const [nextSadhana] = await Promise.all([getSadhanaSummary(), refreshProfile()]);
       setSadhana(nextSadhana);
     } catch (error) {
-      console.error('Sadhana check-in failed:', error);
-      toast.error('Failed to record Sadhana');
+      console.error('Daily practice check-in failed:', error);
+      toast.error('Failed to record daily practice');
     } finally {
       setCheckingIn(false);
     }
@@ -153,10 +153,10 @@ export default function DashboardPage() {
   };
 
   const getSpiritualTier = (points: number) => {
-    if (points >= 1000) return { title: 'Jnani (Wise One)', color: 'text-amber-400', bg: 'bg-amber-500/20', border: 'border-amber-500/30' };
-    if (points >= 500) return { title: 'Upasaka (Devoted Practitioner)', color: 'text-purple-400', bg: 'bg-purple-500/20', border: 'border-purple-500/30' };
-    if (points >= 100) return { title: 'Sadhaka (Spiritual Seeker)', color: 'text-primary', bg: 'bg-primary/20', border: 'border-primary/30' };
-    return { title: 'Jijnasu (Curious Soul)', color: 'text-blue-400', bg: 'bg-blue-500/20', border: 'border-blue-500/30' };
+    if (points >= 1000) return { title: 'Sage (Lifelong Learner)', color: 'text-amber-400', bg: 'bg-amber-500/20', border: 'border-amber-500/30' };
+    if (points >= 500) return { title: 'Dedicated Practitioner', color: 'text-purple-400', bg: 'bg-purple-500/20', border: 'border-purple-500/30' };
+    if (points >= 100) return { title: 'Mindful Seeker', color: 'text-primary', bg: 'bg-primary/20', border: 'border-primary/30' };
+    return { title: 'Curious Explorer', color: 'text-blue-400', bg: 'bg-blue-500/20', border: 'border-blue-500/30' };
   };
 
   const currentTier = getSpiritualTier(karmaPoints);
@@ -166,14 +166,14 @@ export default function DashboardPage() {
   const recentActivities = [
     ...(userProfile?.karmaMeter?.activities || []).map((a: any, idx: number) => ({
       id: `karma-${idx}`,
-      title: a.action || 'Karma Milestone',
-      detail: `+${a.points || 0} Karma`,
+      title: a.action || 'Reflection Milestone',
+      detail: `+${a.points || 0} Points`,
       timestamp: a.timestamp ? new Date(a.timestamp).toLocaleDateString() : 'Recorded',
     })),
     ...sadhana.logs.map((log) => ({
       id: `sadhana-${log.id}`,
       title: log.title,
-      detail: `${log.durationMinutes} min • +${log.karmaAwarded} Karma`,
+      detail: `${log.durationMinutes} min • +${log.karmaAwarded} Points`,
       timestamp: log.logDate,
     })),
   ].slice(0, 6);
@@ -189,20 +189,20 @@ export default function DashboardPage() {
               Welcome back, <span className="text-primary">{userProfile?.displayName || user.displayName || 'Seeker'}</span>
             </h1>
             <p className="text-sm text-muted-foreground">
-              Daily sadhana tracker, reading progress, and reflection milestones.
+              Daily reflection tracker, reading progress, and learning milestones.
             </p>
           </div>
 
           <div className={`px-4 py-2.5 rounded-2xl border ${currentTier.bg} ${currentTier.border} flex items-center gap-3 shrink-0`}>
             <Award className={`w-6 h-6 ${currentTier.color}`} />
             <div>
-              <p className="text-xs text-muted-foreground font-mono uppercase tracking-wider">SPIRITUAL TIER</p>
+              <p className="text-xs text-muted-foreground font-mono uppercase tracking-wider">LEARNING TIER</p>
               <p className={`font-bold text-sm ${currentTier.color}`}>{currentTier.title}</p>
             </div>
           </div>
         </div>
 
-        {/* Karma Progress Banner */}
+        {/* Reflection Progress Banner */}
         <Card className="p-6 mb-8 bg-gradient-to-r from-primary/10 via-card to-accent/10 border-primary/20">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-3">
@@ -210,9 +210,9 @@ export default function DashboardPage() {
                 <Flame className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-foreground">Karma Meter</h3>
+                <h3 className="font-bold text-lg text-foreground">Reflection Meter</h3>
                 <p className="text-xs text-muted-foreground">
-                  Earned through daily Sadhana check-ins and authentic study sessions
+                  Earned through daily mindfulness check-ins and study sessions
                 </p>
               </div>
             </div>
@@ -234,19 +234,19 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatCard icon={BookOpen} label="Pages / Verses Read" value={String(versesRead)} color="text-purple-500" bgColor="bg-purple-500/10" />
           <StatCard icon={Clock} label="Reading Time" value={formatTime(timeSpent)} color="text-cyan-500" bgColor="bg-cyan-500/10" />
-          <StatCard icon={TrendingUp} label="Sadhana Streak" value={`${currentStreak} days`} color="text-green-500" bgColor="bg-green-500/10" />
-          <StatCard icon={Award} label="Sadhana Sessions" value={String(totalSessions)} color="text-amber-500" bgColor="bg-amber-500/10" />
+          <StatCard icon={TrendingUp} label="Practice Streak" value={`${currentStreak} days`} color="text-green-500" bgColor="bg-green-500/10" />
+          <StatCard icon={Award} label="Practice Sessions" value={String(totalSessions)} color="text-amber-500" bgColor="bg-amber-500/10" />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Column */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Real 7-Day Sadhana Tracker */}
+            {/* Real 7-Day Practice Tracker */}
             <Card className="p-6 bg-card/50 border-border/50">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="text-xl font-bold flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-primary" />
-                  7-Day Sadhana Log
+                  7-Day Practice Log
                 </h2>
                 <Button
                   size="sm"
@@ -261,7 +261,7 @@ export default function DashboardPage() {
                   ) : (
                     <Flame className="w-4 h-4 mr-1.5" />
                   )}
-                  {sadhana.todayCompleted ? 'Checked In Today' : "Complete Today (+15 Karma)"}
+                  {sadhana.todayCompleted ? 'Checked In Today' : 'Complete Today (+15 Points)'}
                 </Button>
               </div>
 
@@ -309,10 +309,10 @@ export default function DashboardPage() {
               ) : readingProgress.length === 0 ? (
                 <div className="p-5 rounded-lg bg-muted/20 border border-dashed border-border text-center space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    You have not started reading a scripture volume yet.
+                    You have not started reading a book yet.
                   </p>
                   <Button asChild size="sm" variant="outline">
-                    <Link href="/scriptures">Browse Available Scriptures</Link>
+                    <Link href="/scriptures">Browse Global Library</Link>
                   </Button>
                 </div>
               ) : (
@@ -358,7 +358,7 @@ export default function DashboardPage() {
 
               {recentActivities.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  Complete today&apos;s Sadhana or open a book to start building your timeline.
+                  Complete today&apos;s reflection or open a book to start building your timeline.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -385,27 +385,27 @@ export default function DashboardPage() {
                   <SudharshanaChakraIcon className="w-16 h-16 text-primary animate-spin-slow motion-reduce:animate-none" />
                 </div>
                 <div className="text-center">
-                  <h3 className="text-lg font-bold mb-1">Your Soul ID</h3>
+                  <h3 className="text-lg font-bold mb-1">Your Inner Profile</h3>
                   <p className="text-3xl font-headline font-bold text-primary mb-1">
                     #{userProfile.soulID.karmicSignature}
                   </p>
                   <p className="text-xs text-muted-foreground mb-4">
-                    {userProfile.soulID.astrology?.rashi || ''} • {userProfile.soulID.astrology?.lagna || 'Vedic'} Lagna
+                    Personal reflection signature
                   </p>
                   <Button variant="outline" size="sm" onClick={() => router.push('/soul-id')}>
-                    View Cosmic Chart
+                    View Profile
                   </Button>
                 </div>
               </Card>
             ) : (
               <Card className="p-6 bg-card/50 border-primary/20 text-center space-y-3">
                 <Sparkles className="w-8 h-8 text-primary mx-auto" />
-                <h3 className="font-bold">Unlock Your Soul ID</h3>
+                <h3 className="font-bold">Create Your Inner Profile</h3>
                 <p className="text-xs text-muted-foreground">
-                  Calculate your sidereal Rashi, Nakshatra, and Lagna ascendant.
+                  Optional personal birth-sky &amp; reflection blueprint.
                 </p>
                 <Button size="sm" onClick={() => router.push('/soul-id')}>
-                  Generate Soul ID
+                  Create Profile
                 </Button>
               </Card>
             )}
@@ -448,20 +448,20 @@ export default function DashboardPage() {
             <Card className="p-6 bg-card/50 border-border/50">
               <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                 <Compass className="w-5 h-5 text-primary" />
-                Cosmic Navigation
+                Quick Navigation
               </h3>
               <div className="space-y-2">
                 <Button variant="outline" className="w-full justify-start" onClick={() => router.push('/scriptures')}>
                   <BookOpen className="w-4 h-4 mr-2 text-primary" />
-                  Sacred Scriptures
+                  Global Wisdom Library
                 </Button>
                 <Button variant="outline" className="w-full justify-start" onClick={() => router.push('/cosmos')}>
                   <Sparkles className="w-4 h-4 mr-2 text-accent" />
-                  Cosmos & Panchang
+                  Daily Sanctuary
                 </Button>
                 <Button variant="outline" className="w-full justify-start" onClick={() => router.push('/ai-guide')}>
                   <Sparkles className="w-4 h-4 mr-2 text-purple-400" />
-                  AI Spiritual Guide
+                  AI Study Guide
                 </Button>
               </div>
             </Card>

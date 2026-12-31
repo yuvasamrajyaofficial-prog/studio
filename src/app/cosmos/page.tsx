@@ -88,19 +88,19 @@ export default function CosmosPage() {
     setCheckingIn(true);
     try {
       const res = await checkInSadhana({
-        title: `Panchang Sadhana (${panchang.tithi.paksha} ${panchang.tithi.name})`,
+        title: 'Daily Mindfulness & Reflection',
         durationMinutes: 15,
       });
       if (res.alreadyCompleted) {
-        toast.info("Today's Sadhana is already recorded");
+        toast.info("Today's practice is already recorded");
       } else {
-        toast.success(`Sadhana complete! +${res.karmaAwarded} Karma earned`);
+        toast.success(`Practice complete! +${res.karmaAwarded} Wisdom Points earned`);
       }
       const [updatedSummary] = await Promise.all([getSadhanaSummary(), refreshProfile()]);
       setSadhana(updatedSummary);
     } catch (error) {
-      console.error('Sadhana check-in error:', error);
-      toast.error('Could not record Sadhana check-in');
+      console.error('Daily practice check-in error:', error);
+      toast.error('Could not record daily practice check-in');
     } finally {
       setCheckingIn(false);
     }
@@ -135,38 +135,25 @@ export default function CosmosPage() {
             </div>
 
             <h1 className="font-headline text-3xl md:text-4xl font-bold mb-2.5 text-foreground">
-              Welcome to the Cosmos, <span className="text-primary">{username}</span>
+              Your Daily Sanctuary, <span className="text-primary">{username}</span>
             </h1>
 
             {soulID ? (
               <div className="space-y-3">
                 <p className="text-base md:text-lg text-muted-foreground font-body">
-                  Soul ID: <span className="text-primary font-mono font-bold">#{soulID.karmicSignature}</span>
+                  Personal Reflection ID: <span className="text-primary font-mono font-bold">#{soulID.karmicSignature}</span>
                   {soulID.shortId ? <span className="ml-2 font-mono text-sm">({soulID.shortId})</span> : null}
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <Star className="w-4 h-4 text-primary" />
-                    {soulID.astrology?.rashi || 'Unknown'} Rashi
-                  </span>
-                  <span>•</span>
-                  <span>{soulID.astrology?.nakshatra || 'Unknown'} Nakshatra</span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-accent" />
-                    {soulID.psychology?.dominantGuna || 'Sattva'} Dominant
-                  </span>
-                </div>
               </div>
             ) : (
               <div className="space-y-4 mt-2">
                 <p className="max-w-xl mx-auto text-muted-foreground">
-                  Your spiritual blueprint has not been calculated yet.
+                  Set up an optional personal reflection profile to track your journey across traditions.
                 </p>
                 <Button asChild className="rounded-full px-7">
                   <Link href="/soul-id">
                     <Sparkles className="w-4 h-4 mr-2" />
-                    Generate Soul ID
+                    Create Reflection Profile
                   </Link>
                 </Button>
               </div>
@@ -181,10 +168,10 @@ export default function CosmosPage() {
               <div>
                 <div className="flex items-center gap-2 text-primary font-bold font-headline text-lg">
                   <Compass className="w-5 h-5" />
-                  <span>Vedic Cosmic Panchang</span>
+                  <span>Sky &amp; Lunar Rhythm (Optional)</span>
                 </div>
                 <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                  {panchang.vara} • Lahiri Ayanamsa {panchang.ephemeris.ayanamsaDeg.toFixed(2)}° • Sun {panchang.sunRashi}
+                  {panchang.vara} • Sunrise {panchang.sunrise} • Sunset {panchang.sunset}
                 </p>
               </div>
 
@@ -276,12 +263,12 @@ export default function CosmosPage() {
                   </div>
                   <div>
                     <p className="font-semibold text-sm">
-                      Daily Sadhana Check-In ({sadhana?.currentStreak || 0} day streak)
+                      Daily Practice Check-In ({sadhana?.currentStreak || 0} day streak)
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {sadhana?.todayCompleted
-                        ? 'Completed today — stay mindful and serene.'
-                        : 'Log today’s contemplation or reading (+15 Karma).'}
+                        ? 'Completed today — stay calm and present.'
+                        : 'Log today’s contemplation or reading (+15 Points).'}
                     </p>
                   </div>
                 </div>
@@ -313,12 +300,12 @@ export default function CosmosPage() {
                     <p className="font-semibold text-sm truncate">
                       {latestReading
                         ? `Resume: ${latestReading.scriptureTitle?.en || latestReading.scriptureId}`
-                        : 'Open Sacred Library'}
+                        : 'Open Global Library'}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {latestReading
                         ? `Page ${latestReading.currentPage} of ${latestReading.totalPages} (${latestReading.percentComplete}%)`
-                        : 'Read authentic scriptures & uploaded PDF volumes.'}
+                        : 'Read timeless books & watch AI short films.'}
                     </p>
                   </div>
                 </div>
@@ -339,8 +326,8 @@ export default function CosmosPage() {
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               <DashboardCard
                 icon={BookOpen}
-                title="Sacred Scriptures"
-                description="Explore the cosmic library of ancient wisdom and books"
+                title="Global Wisdom Library"
+                description="Explore classic books and philosophy from every tradition"
                 href="/scriptures"
                 gradient="from-blue-500/10 to-cyan-500/10"
                 borderColor="border-blue-500/20"
@@ -348,17 +335,17 @@ export default function CosmosPage() {
               />
               <DashboardCard
                 icon={Video}
-                title="Cosmic Media Vault"
-                description="Explore audio chants, guided videos, and scripture PDFs"
-                href="/media"
+                title="AI Short Films"
+                description="Watch concise visual summaries of timeless books"
+                href="/films"
                 gradient="from-red-500/10 to-amber-500/10"
                 borderColor="border-red-500/20"
                 iconColor="text-red-500"
               />
               <DashboardCard
                 icon={Sparkles}
-                title="AI Spiritual Guide"
-                description="Converse with your personalized dharmic AI guide"
+                title="AI Study Guide"
+                description="Explore concepts across world spirituality and philosophy"
                 href="/ai-guide"
                 gradient="from-purple-500/10 to-pink-500/10"
                 borderColor="border-purple-500/20"
@@ -366,8 +353,8 @@ export default function CosmosPage() {
               />
               <DashboardCard
                 icon={Heart}
-                title="Your Soul Journey"
-                description="Track sadhana streaks, reading progress, and karma"
+                title="Your Learning Journey"
+                description="Track practice streaks, reading progress, and reflections"
                 href="/dashboard"
                 gradient="from-amber-500/10 to-orange-500/10"
                 borderColor="border-amber-500/20"
@@ -375,8 +362,8 @@ export default function CosmosPage() {
               />
               <DashboardCard
                 icon={Users}
-                title="Soul Circles"
-                description="Connect and share reflections with fellow seekers"
+                title="Community Circles"
+                description="Connect and share reflections with fellow readers"
                 href="/community"
                 gradient="from-green-500/10 to-emerald-500/10"
                 borderColor="border-green-500/20"
@@ -384,8 +371,8 @@ export default function CosmosPage() {
               />
               <DashboardCard
                 icon={Star}
-                title="Soul Profile"
-                description="View and recalculate your sidereal Soul ID chart"
+                title="Inner Profile"
+                description="View or update your optional reflection profile"
                 href="/soul-id"
                 gradient="from-yellow-500/10 to-amber-500/10"
                 borderColor="border-yellow-500/20"

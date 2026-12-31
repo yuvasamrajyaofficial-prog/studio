@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import dynamic from 'next/dynamic';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,24 +13,18 @@ import { useAuth } from '@/contexts/auth-context';
 import { incrementUserStat } from '@/lib/firebase/firestore';
 import { getScriptureHref } from '@/lib/navigation/routes';
 import { Scripture } from '@/types/scripture';
-import { YugaTimeline } from '@/components/cosmic/yuga-timeline';
 import { EmotionSearch } from '@/components/scripture/EmotionSearch';
 import { ScriptureCover } from '@/components/scripture/scripture-cover';
 
-const KalacakraWheel3D = dynamic(
-  () =>
-    import('@/components/cosmic/kalacakra-wheel-3d').then(
-      (mod) => mod.KalacakraWheel3D,
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="w-full max-w-md h-64 rounded-2xl bg-card border border-border flex items-center justify-center text-xs text-muted-foreground">
-        Loading cosmic wheel...
-      </div>
-    ),
-  },
-);
+const WORLD_REGION_CHIPS = [
+  { id: 'all', label: 'All Traditions' },
+  { id: 'India', label: 'India' },
+  { id: 'China', label: 'China' },
+  { id: 'Italy', label: 'Greece & Rome' },
+  { id: 'Egypt', label: 'Egypt & Hermetic' },
+  { id: 'United Kingdom', label: 'United Kingdom' },
+  { id: 'United States', label: 'United States' },
+];
 
 export default function ScripturesPage() {
   const router = useRouter();
@@ -39,7 +32,6 @@ export default function ScripturesPage() {
   const [scriptures, setScriptures] = useState<Scripture[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedEra, setSelectedEra] = useState<string>('all');
   const [selectedFormat, setSelectedFormat] = useState<'all' | 'film' | 'pdf'>('all');
   const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const gridRef = useRef<HTMLDivElement>(null);
@@ -69,8 +61,8 @@ export default function ScripturesPage() {
     router.push(getScriptureHref(scripture.id));
   };
 
-  const handleEraSelect = (eraId: string) => {
-    setSelectedEra(eraId);
+  const handleCountrySelect = (country: string) => {
+    setSelectedCountry(country);
     setTimeout(() => {
       gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
@@ -89,15 +81,13 @@ export default function ScripturesPage() {
       scripture.tradition?.toLowerCase().includes(q) ||
       (scripture.originCountry || '').toLowerCase().includes(q) ||
       (scripture as any).category?.toLowerCase().includes(q);
-    const scriptureEraStr = scripture.yuga?.toLowerCase() || '';
-    const matchesEra = selectedEra === 'all' || scriptureEraStr.includes(selectedEra);
     const matchesCountry =
       selectedCountry === 'all' || (scripture.originCountry || 'India') === selectedCountry;
     const matchesFormat =
       selectedFormat === 'all' ||
       (selectedFormat === 'film' && (scripture.filmCount || 0) > 0) ||
       (selectedFormat === 'pdf' && (scripture.pdfCount || 0) > 0);
-    return matchesSearch && matchesEra && matchesCountry && matchesFormat;
+    return matchesSearch && matchesCountry && matchesFormat;
   });
 
   return (
@@ -108,10 +98,10 @@ export default function ScripturesPage() {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
               <div>
                 <h1 className="text-2xl sm:text-3xl md:text-4xl font-headline font-bold text-foreground mb-1.5">
-                  Scripture Library
+                  Global Wisdom Library
                 </h1>
                 <p className="text-muted-foreground text-sm md:text-base">
-                  Select a volume to open chapters or read the uploaded PDF book.
+                  Timeless spirituality, philosophy, and classical texts from traditions worldwide.
                 </p>
               </div>
 
@@ -125,8 +115,15 @@ export default function ScripturesPage() {
                     className="pl-9 h-10 bg-card"
                   />
                 </div>
-                {selectedEra !== 'all' && (
-                  <Button variant="outline" size="sm" onClick={() => setSelectedEra('all')}>
+                {(selectedCountry !== 'all' || selectedFormat !== 'all') && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedCountry('all');
+                      setSelectedFormat('all');
+                    }}
+                  >
                     Show All
                   </Button>
                 )}
@@ -299,17 +296,18 @@ export default function ScripturesPage() {
                   No books match your filter
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  {searchQuery || selectedEra !== 'all'
+                  {searchQuery || selectedCountry !== 'all' || selectedFormat !== 'all'
                     ? 'Try clearing your search or showing all books.'
                     : 'Books published in the admin library will appear here.'}
                 </p>
-                {(searchQuery || selectedEra !== 'all') && (
+                {(searchQuery || selectedCountry !== 'all' || selectedFormat !== 'all') && (
                   <Button
                     variant="link"
                     className="text-primary mt-2"
                     onClick={() => {
                       setSearchQuery('');
-                      setSelectedEra('all');
+                      setSelectedCountry('all');
+                      setSelectedFormat('all');
                     }}
                   >
                     Show All Books
@@ -326,16 +324,30 @@ export default function ScripturesPage() {
           <section className="pt-6 pb-4 border-t border-border/60">
             <div className="text-center mb-6">
               <h2 className="text-xl md:text-2xl font-bold font-headline">
-                Browse by Cosmic Era (Yuga)
+                Explore Across World Traditions
               </h2>
               <p className="text-muted-foreground mt-1 text-sm">
-                Select an era on the wheel or timeline to filter the shelf above.
+                Filter timeless books by region — no single dogma, open to every curious mind.
               </p>
             </div>
-            <div className="w-full flex justify-center my-6">
-              <KalacakraWheel3D activeEra={selectedEra} onSelectEra={handleEraSelect} />
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {WORLD_REGION_CHIPS.map((chip) => {
+                const active = selectedCountry === chip.id;
+                return (
+                  <Button
+                    key={chip.id}
+                    type="button"
+                    size="sm"
+                    variant={active ? 'default' : 'outline'}
+                    onClick={() => handleCountrySelect(chip.id)}
+                    className="rounded-full"
+                  >
+                    <Globe className="w-3.5 h-3.5 mr-1.5" />
+                    {chip.label}
+                  </Button>
+                );
+              })}
             </div>
-            <YugaTimeline selectedEra={selectedEra} onSelectEra={handleEraSelect} />
           </section>
         </div>
       </main>

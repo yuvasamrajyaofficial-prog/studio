@@ -34,14 +34,20 @@ export default function HomePage() {
 
   const mobileActions = [
     {
-      title: "Scriptures",
-      description: "Read texts & PDFs",
+      title: "Global Library",
+      description: "Read books & PDFs",
       icon: BookOpen,
       href: "/scriptures",
     },
     {
-      title: "Cosmos",
-      description: "Daily sanctuary",
+      title: "AI Films",
+      description: "Watch book summaries",
+      icon: Globe,
+      href: "/films",
+    },
+    {
+      title: "Sanctuary",
+      description: "Daily practice",
       icon: Compass,
       href: "/cosmos",
     },
@@ -50,12 +56,6 @@ export default function HomePage() {
       description: "Ask questions",
       icon: MessageSquare,
       href: "/ai-guide",
-    },
-    {
-      title: "Blogs",
-      description: "Essays & insights",
-      icon: Newspaper,
-      href: "/blogs",
     },
   ];
 
@@ -82,7 +82,7 @@ export default function HomePage() {
         type="WebSite"
         data={{
           name: "MALOLA",
-          description: "Your spiritual reading and study companion for ancient texts.",
+          description: "Universal spiritual reading, timeless world philosophy, and AI short films.",
         }}
       />
 
@@ -104,7 +104,7 @@ export default function HomePage() {
                     : "Welcome to MALOLA"}
                 </h1>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Scriptures, commentary &amp; daily practice
+                  World wisdom, philosophy &amp; short AI films
                 </p>
               </div>
               <div className="flex gap-2.5 mt-4">
@@ -151,23 +151,24 @@ export default function HomePage() {
                 </div>
 
                 <h1 className="font-headline text-5xl lg:text-6xl font-bold tracking-tight mb-6 text-foreground leading-tight">
-                  Global Cultural &amp;{" "}
+                  Universal Wisdom &amp;{" "}
                   <span className="text-primary">Spiritual Intelligence</span>
                 </h1>
 
                 <p className="text-lg text-muted-foreground mb-10 leading-relaxed max-w-2xl">
-                  Read ancient scriptures in a clean book interface, explore
-                  verse commentary, and maintain a steady daily study routine.
+                  Explore classic philosophy, spiritual texts, and short AI book
+                  films from every culture — built for quiet reflection without
+                  boundaries or noise.
                 </p>
 
                 <div className="flex items-center gap-3">
                   {user ? (
                     <>
                       <Button asChild size="lg" className="h-12 px-7 font-semibold">
-                        <Link href="/cosmos">Enter Cosmos</Link>
+                        <Link href="/films">Watch AI Films</Link>
                       </Button>
                       <Button asChild size="lg" variant="outline" className="h-12 px-7">
-                        <Link href="/scriptures">Browse Scriptures</Link>
+                        <Link href="/scriptures">Browse Library</Link>
                       </Button>
                     </>
                   ) : (
@@ -200,13 +201,13 @@ export default function HomePage() {
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                   <FeatureCard
                     icon={BookOpen}
-                    title="Scripture Library"
-                    description="Explore Vedas, Upanishads, epics, and PDF editions in a clear book layout."
+                    title="Global Wisdom Library"
+                    description="Read public-domain classics from India, China, Greece, Rome, Egypt, Japan, and beyond in a clean book layout."
                   />
                   <FeatureCard
                     icon={Headphones}
-                    title="Audio & Recitation"
-                    description="Listen to curated verses and commentary while following chapter text."
+                    title="AI Short Films & Audio"
+                    description="Absorb key ideas from dense books in 3–5 minute AI films and curated audio narrations."
                   />
                   <FeatureCard
                     icon={MessageSquare}
@@ -215,18 +216,18 @@ export default function HomePage() {
                   />
                   <FeatureCard
                     icon={Globe}
-                    title="Cultural Context"
-                    description="Background notes and translations tailored to make classical terms accessible."
+                    title="All Traditions Welcomed"
+                    description="Comparative philosophy across Eastern, Western, ancient, and modern mindfulness traditions."
                   />
                   <FeatureCard
                     icon={Heart}
                     title="Daily Practice"
-                    description="Simple daily verse reflection and completion tracking without noise."
+                    description="Simple daily reflection prompts and reading streaks without dogma or clutter."
                   />
                   <FeatureCard
                     icon={Shield}
                     title="Private & Synced"
-                    description="Your reading history, Soul ID reflections, and notes stay under your control."
+                    description="Your reading history, bookmarks, and personal reflections stay under your control."
                   />
                 </div>
               </div>

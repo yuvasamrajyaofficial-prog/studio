@@ -11,15 +11,15 @@ const STEPS = [
   },
   {
     icon: Compass,
-    title: 'Set Your Study Path',
+    title: 'Explore World Traditions',
     description:
-      'Personalize your Soul ID reflection profile and follow a focused daily contemplation practice.',
+      'Filter timeless books and short AI films across India, China, Greece, Rome, Egypt, and beyond.',
   },
   {
     icon: BookOpen,
-    title: 'Read & Reflect',
+    title: 'Watch or Read',
     description:
-      'Read chapters or uploaded PDF volumes in a distraction-free book layout with verse lookup.',
+      'Save hours with 3-minute AI book films or open the full PDF edition in a calm, distraction-free reader.',
   },
 ];
 

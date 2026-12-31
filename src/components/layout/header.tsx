@@ -49,7 +49,7 @@ export function Header() {
 
   const navLinks = [
     { href: "/", label: "Home", showHomeIcon: true },
-    { href: "/scriptures", label: "Scriptures", showHomeIcon: false },
+    { href: "/scriptures", label: "Library", showHomeIcon: false },
     { href: "/films", label: "Films", showHomeIcon: false },
     { href: "/blogs", label: "Blogs", showHomeIcon: false },
   ];
@@ -119,7 +119,7 @@ export function Header() {
                   <Link href="/profile">Profile</Link>
                 </Button>
                 <Button asChild size="sm" className="font-semibold">
-                  <Link href="/cosmos">Cosmos</Link>
+                  <Link href="/cosmos">Sanctuary</Link>
                 </Button>
               </div>
             ) : (
@@ -207,7 +207,7 @@ export function Header() {
                     <>
                       <Button asChild className="w-full font-semibold">
                         <Link href="/cosmos" onClick={() => setIsOpen(false)}>
-                          Enter the Cosmos
+                          Daily Sanctuary
                         </Link>
                       </Button>
                       <Button asChild variant="outline" className="w-full">

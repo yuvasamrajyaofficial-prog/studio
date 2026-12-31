@@ -10,11 +10,11 @@ export function Footer() {
           <div className="space-y-4">
             <h3 className="font-headline text-lg font-bold text-primary mb-4">Resources</h3>
             <ul className="space-y-3 text-sm text-muted-foreground font-body">
-              <li><Link href="/scriptures" className="hover:text-primary transition-colors">Scripture Library</Link></li>
+              <li><Link href="/scriptures" className="hover:text-primary transition-colors">Global Library</Link></li>
               <li><Link href="/films" className="hover:text-primary transition-colors">AI Book Films</Link></li>
               <li><Link href="/blogs" className="hover:text-primary transition-colors">Blogs & Articles</Link></li>
               <li><Link href="/community" className="hover:text-primary transition-colors">Community</Link></li>
-              <li><Link href="/cosmos" className="hover:text-primary transition-colors">Your Cosmos</Link></li>
+              <li><Link href="/cosmos" className="hover:text-primary transition-colors">Daily Sanctuary</Link></li>
             </ul>
           </div>
 
@@ -52,12 +52,14 @@ export function Footer() {
           </div>
           
           <div className="text-center space-y-2">
-            <p className="font-headline text-2xl text-primary">ॐ सर्वे भवन्तु सुखिनः</p>
+            <p className="font-headline text-xl text-primary">
+              May all beings everywhere know peace, clarity, and well-being.
+            </p>
           </div>
 
           <div className="text-center text-xs text-muted-foreground/60 font-body">
             <p>© 2026 MALOLA. All Rights Reserved.</p>
-            <p>Inspired by the timeless wisdom of Sanatana Dharma.</p>
+            <p>Timeless spirituality, philosophy, and wisdom from every tradition around the world.</p>
           </div>
         </div>
       </div>

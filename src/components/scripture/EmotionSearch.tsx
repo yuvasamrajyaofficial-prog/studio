@@ -89,13 +89,13 @@ export function EmotionSearch() {
       >
         <div className="inline-flex items-center gap-2 bg-primary/10 border border-primary/20 rounded-full px-4 py-2 mb-4">
           <Sparkles className="w-4 h-4 text-primary" />
-          <span className="text-sm font-medium text-primary">Soul-Guided Wisdom Search</span>
+          <span className="text-sm font-medium text-primary">Guided Wisdom Search</span>
         </div>
         <h2 className="text-3xl font-bold font-headline mb-3">
           What are you feeling?
         </h2>
         <p className="text-muted-foreground text-base max-w-lg mx-auto">
-          Describe your emotion, situation, or question. MALOLA will find the perfect wisdom from across 5,000 years of sacred knowledge.
+          Describe your emotion, situation, or question. MALOLA will draw insights across world philosophy, spirituality, and timeless books.
         </p>
       </motion.div>
 

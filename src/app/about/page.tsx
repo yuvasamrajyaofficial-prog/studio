@@ -17,7 +17,7 @@ export default function AboutPage() {
   return (
     <CosmicLayout
       title="About Malola"
-      subtitle="Bridging Ancient Wisdom with Modern Intelligence"
+      subtitle="Universal Wisdom, Timeless Books & Short AI Films"
     >
       <div className="max-w-4xl mx-auto space-y-8 text-muted-foreground leading-relaxed p-6">
         {stats && (
@@ -25,7 +25,7 @@ export default function AboutPage() {
             <div className="bg-card/50 p-5 rounded-2xl border border-border/50 text-center">
               <BookOpen className="w-5 h-5 text-primary mx-auto mb-2" />
               <div className="text-2xl font-bold text-foreground">{stats.publishedBooks}</div>
-              <div className="text-xs">Scripture Volumes</div>
+              <div className="text-xs">Global Books</div>
             </div>
             <div className="bg-card/50 p-5 rounded-2xl border border-border/50 text-center">
               <FileText className="w-5 h-5 text-amber-400 mx-auto mb-2" />
@@ -40,7 +40,7 @@ export default function AboutPage() {
             <div className="bg-card/50 p-5 rounded-2xl border border-border/50 text-center">
               <Users className="w-5 h-5 text-green-400 mx-auto mb-2" />
               <div className="text-2xl font-bold text-foreground">{stats.seekers}</div>
-              <div className="text-xs">Registered Seekers</div>
+              <div className="text-xs">Readers</div>
             </div>
           </section>
         )}
@@ -48,21 +48,21 @@ export default function AboutPage() {
         <section className="bg-card p-6 sm:p-8 rounded-2xl border border-border">
           <h2 className="text-2xl font-bold text-primary mb-4">Our Mission</h2>
           <p>
-            The Malola Project is a dedicated initiative to preserve, digitize, and share timeless spiritual texts and contemplative practices using accessible edge-native technology. We aim to keep sacred manuscripts, verses, and commentary readable in an authentic book format for seekers everywhere.
+            MALOLA brings together timeless spirituality, philosophy, and classical wisdom from every culture around the world — free from any single dogma. Through clean digital books and short AI-powered films, anyone can learn life-changing ideas in minutes and dive deeper whenever they choose.
           </p>
         </section>
 
         <section className="bg-card p-6 sm:p-8 rounded-2xl border border-border">
-          <h2 className="text-2xl font-bold text-accent mb-4">Technology Meets Tradition</h2>
+          <h2 className="text-2xl font-bold text-accent mb-4">All Traditions, One Calm Library</h2>
           <p>
-            Powered by real-time astronomical Panchang ephemeris, a fast digital book library, and optional bring-your-own-key study guidance, Malola empowers students and scholars alike without lock-in.
+            From Indian classics and Buddhist texts to Chinese strategy, Greek and Roman Stoicism, Egyptian Hermeticism, and modern mindfulness — every volume is clearly sourced, open-licensed or public domain, and paired with optional study guidance you control.
           </p>
         </section>
 
         <section className="bg-card p-6 sm:p-8 rounded-2xl border border-border">
-          <h2 className="text-2xl font-bold text-primary mb-4">The Name &quot;Malola&quot;</h2>
+          <h2 className="text-2xl font-bold text-primary mb-4">Built for Curious Minds</h2>
           <p className="mb-6">
-            &quot;Malola&quot; is a sacred name signifying the union of strength and compassionate grace (Ma-Lola). It serves as our humble dedication toward thoughtful inquiry and inner clarity.
+            Whether you prefer reading full public-domain books or watching a concise 3-minute AI film summary in English, Hindi, or Kannada, MALOLA is designed to turn timeless knowledge into everyday clarity.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild>

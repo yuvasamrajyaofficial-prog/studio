@@ -5,21 +5,21 @@ import { Card } from '@/components/ui/card';
 const READER_NOTES = [
   {
     quote:
-      'Reading chapter by chapter alongside clear commentary makes the Gita practical for everyday work.',
+      'Going from Marcus Aurelius to the Bhagavad Gita to Sun Tzu in one calm library makes timeless wisdom genuinely practical.',
     author: 'Ananya S.',
     role: 'Daily Reader',
   },
   {
     quote:
-      'Clean typography and fast chapter switching make it effortless to return for ten minutes each morning.',
-    author: 'Rajesh K.',
+      'Short AI book films let me grasp the core philosophy in three minutes before deciding which full book to read next.',
+    author: 'David R.',
     role: 'Philosophy Student',
   },
   {
     quote:
-      'Having both Sanskrit texts and curated essays in one calm interface removes all the usual clutter.',
+      'No dogma, no clutter, and clear source attributions — just classic books from around the world in a clean reader.',
     author: 'Priya M.',
-    role: 'Practitioner',
+    role: 'Lifelong Learner',
   },
 ];
 

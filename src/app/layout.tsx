@@ -24,8 +24,8 @@ const fontHeadline = Noto_Serif_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "MALOLA - Global Cultural & Spiritual Intelligence",
-  description: "Navigate the vast universe of ancient scriptures with an interactive guide.",
+  title: "MALOLA - Universal Wisdom, Global Books & AI Short Films",
+  description: "Read timeless books and watch short AI films across world spirituality, philosophy, and classical traditions — free from any single dogma.",
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
