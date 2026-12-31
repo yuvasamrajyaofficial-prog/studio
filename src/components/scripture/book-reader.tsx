@@ -96,6 +96,14 @@ function resolveMediaReadUrl(item: MediaItem): string {
   return item.fileUrl;
 }
 
+function formatVolumeLabel(raw: string): string {
+  return raw
+    .replace(/\.pdf$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function VerseListenButton({ text }: { text: string }) {
   const [status, setStatus] = useState<'idle' | 'loading' | 'playing'>('idle');
   const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
@@ -531,7 +539,7 @@ export function BookReader({
               >
                 {pdfBooks.map((pdf, idx) => (
                   <option key={pdf.id || idx} value={idx}>
-                    {pdf.title}
+                    {formatVolumeLabel(pdf.title || pdf.fileName || `Volume ${idx + 1}`)}
                   </option>
                 ))}
               </select>
@@ -650,8 +658,8 @@ export function BookReader({
         {/* Main Book Reading Stage */}
       <div
         className={cn(
-          'flex-1 w-full mx-auto px-2 sm:px-4 md:px-6 py-3 sm:py-4 md:py-6 pb-8',
-          editionMode === 'pdf' ? 'max-w-[1480px]' : 'max-w-6xl'
+          'flex-1 w-full mx-auto px-2 sm:px-4 md:px-5 py-2 sm:py-2.5 pb-4',
+          editionMode === 'pdf' ? 'max-w-[1560px]' : 'max-w-6xl'
         )}
       >
         {editionMode === 'film' && hasFilms ? (
@@ -828,12 +836,24 @@ export function BookReader({
           </div>
         )}
 
-        {/* Edition Source & License Attribution */}
+        {/* Edition Source & License Attribution (paper-matched contrast) */}
         {(scripture.sourceLicense || scripture.sourceUrl || scripture.originCountry || scripture.eraLabel) && (
-          <div className="mt-6 px-4 py-3 rounded-xl bg-background/80 backdrop-blur-sm border border-border/50 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div
+            className={cn(
+              'mt-3 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs',
+              paperTheme === 'dark'
+                ? 'bg-white/5 border-white/10 text-stone-300'
+                : 'bg-[#f8f3e6] border-amber-900/15 text-[#4a3726]'
+            )}
+          >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
-                <Scale className="w-3.5 h-3.5 text-primary" />
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 font-semibold',
+                  paperTheme === 'dark' ? 'text-stone-100' : 'text-[#2b1d10]'
+                )}
+              >
+                <Scale className="w-3.5 h-3.5 text-amber-600" />
                 {scripture.sourceLicense || 'Public Domain'}
               </span>
               {scripture.originCountry && (
@@ -848,7 +868,10 @@ export function BookReader({
                 href={scripture.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+                className={cn(
+                  'inline-flex items-center gap-1 font-semibold hover:underline',
+                  paperTheme === 'dark' ? 'text-amber-400' : 'text-amber-800'
+                )}
               >
                 View Source Edition
                 <ExternalLink className="w-3 h-3" />
