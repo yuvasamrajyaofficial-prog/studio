@@ -56,6 +56,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               ...(currentUser.displayName ? { displayName: currentUser.displayName } : {}),
               ...(currentUser.photoURL ? { photoURL: currentUser.photoURL } : {}),
               karmaMeter: { points: 0, level: 1, glowColor: '#4ECDC4' },
+              stats: {
+                scripturesRead: 0,
+                totalReadingTime: 0,
+                aiChatSessions: 0,
+                favoriteScriptures: [],
+                communitiesJoined: [],
+              },
+              preferences: {
+                theme: 'dark' as const,
+                language: 'English',
+                notifications: {
+                  email: true,
+                  push: false,
+                  dailyWisdom: true,
+                },
+              },
             });
             profile = await getUserProfile(currentUser.uid);
           } catch (syncError) {

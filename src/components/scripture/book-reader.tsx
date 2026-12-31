@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
@@ -456,9 +455,6 @@ export function BookReader({
       </div>
     </div>
   );
-
-  const pathname = usePathname();
-  const standaloneReader = true;
 
   return (
     <div className={cn('min-h-screen flex flex-col transition-colors duration-300', stageSurface)}>

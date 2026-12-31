@@ -87,7 +87,7 @@ export default function FilmsPage() {
             AI Book Films
           </h1>
           <p className="text-muted-foreground text-sm md:text-base max-w-2xl mx-auto">
-            Grasp timeless scriptures and classic philosophy books in 1–5 minute visual films, then jump straight into the complete book whenever you want to go deeper.
+            Grasp timeless books across world spirituality and philosophy in 1–5 minute visual films, then jump straight into the complete book whenever you want to go deeper.
           </p>
         </section>
 

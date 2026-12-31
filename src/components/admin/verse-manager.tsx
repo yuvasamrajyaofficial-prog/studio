@@ -70,12 +70,18 @@ export function VerseManager({ verses, onAddVerse, onDeleteVerse }: VerseManager
                   <div className="pt-2 border-t border-border/50">
                     <p className="text-foreground">{verse.content.en}</p>
                   </div>
-                  {verse.meaning?.en && (
-                    <div className="bg-muted/30 p-3 rounded text-sm text-muted-foreground">
-                      <span className="font-semibold text-xs uppercase tracking-wider block mb-1">Meaning</span>
-                      {verse.meaning.en}
-                    </div>
-                  )}
+                  {(() => {
+                    const meaningText =
+                      typeof verse.meaning === 'string'
+                        ? verse.meaning
+                        : verse.meaning?.en || '';
+                    return meaningText ? (
+                      <div className="bg-muted/30 p-3 rounded text-sm text-muted-foreground">
+                        <span className="font-semibold text-xs uppercase tracking-wider block mb-1">Meaning</span>
+                        {meaningText}
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
               </div>
             </div>
