@@ -152,7 +152,7 @@ export function EmotionSearch() {
             className="absolute inset-0 rounded-2xl pointer-events-none"
             animate={{ opacity: [0.3, 0.7, 0.3] }}
             transition={{ duration: 1.5, repeat: Infinity }}
-            style={{ boxShadow: '0 0 40px rgba(var(--primary), 0.3)' }}
+            style={{ boxShadow: '0 0 40px hsl(var(--primary) / 0.3)' }}
           />
         )}
       </motion.div>

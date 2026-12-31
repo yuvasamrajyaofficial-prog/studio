@@ -10,6 +10,16 @@ export function isAdminProfile(profile?: Pick<UserProfile, 'isAdmin' | 'role'> |
 }
 
 export const ADMIN_CONFIG = {
-  maxUploadSize: 50 * 1024 * 1024, // 50MB
-  supportedFileTypes: ['audio/mp3', 'audio/wav', 'image/jpeg', 'image/png'],
+  maxUploadSize: 24 * 1024 * 1024, // 24 MiB (Cloudflare KV value limit is 25 MiB)
+  supportedFileTypes: [
+    'application/pdf',
+    'application/epub+zip',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'audio/mpeg',
+    'audio/wav',
+    'video/mp4',
+  ],
 };

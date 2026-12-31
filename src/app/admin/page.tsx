@@ -385,7 +385,7 @@ function ContentManagementTab() {
                   chapters={chapters}
                   onAddChapter={handleCreateChapter}
                   onDeleteChapter={async (id) => {
-                    await deleteChapter(id);
+                    await deleteChapter(id, selectedScripture.id!);
                     await loadChapters(selectedScripture.id!);
                   }}
                   onSelectChapter={handleSelectChapter}

@@ -129,18 +129,30 @@ async function runTextPrompt(
 
 export async function getScriptureSummaryAction(input: SummarizeScriptureInput) {
   let scriptureContent = input.scriptureContent;
-  const pathMatch = input.pageContext?.path?.match(/\/scriptures\/([^/]+)/);
-  if (pathMatch?.[1]) {
+  const rawPath = input.pageContext?.path || '';
+  let scriptureId: string | null = null;
+  if (rawPath.startsWith('/scriptures/view')) {
+    const qIdx = rawPath.indexOf('?');
+    if (qIdx >= 0) {
+      scriptureId = new URLSearchParams(rawPath.slice(qIdx + 1)).get('id');
+    }
+  } else {
+    const pathMatch = rawPath.match(/\/scriptures\/([^/?#]+)/);
+    if (pathMatch?.[1] && pathMatch[1] !== 'view') {
+      scriptureId = pathMatch[1];
+    }
+  }
+  if (scriptureId) {
     try {
       const res = await fetch(
-        `${getCloudflareApiBase()}/api/scriptures/${encodeURIComponent(pathMatch[1])}?withContent=1`
+        `${getCloudflareApiBase()}/api/scriptures/${encodeURIComponent(scriptureId)}?withContent=1`
       );
       if (res.ok) {
         const data = (await res.json()) as {
           scripture?: { title?: { en?: string } };
           verses?: Array<{ number: number; translations?: { en?: string }; meaning?: string }>;
         };
-        const title = data.scripture?.title?.en || pathMatch[1];
+        const title = data.scripture?.title?.en || scriptureId;
         const verseSample = (data.verses || [])
           .slice(0, 6)
           .map((v) => `Verse ${v.number}: ${v.translations?.en || ''} (${v.meaning || ''})`)

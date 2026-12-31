@@ -74,11 +74,11 @@ export async function createChapter(data: Partial<Chapter>) {
   }
 }
 
-export async function deleteChapter(id: string, scriptureId?: string) {
+export async function deleteChapter(id: string, scriptureId: string) {
   try {
-    const targetScriptureId = scriptureId || id.split("-")[0];
+    if (!scriptureId) throw new Error("Missing scriptureId");
     await cfFetch(
-      `/api/scriptures/${encodeURIComponent(targetScriptureId)}/chapters/${encodeURIComponent(id)}`,
+      `/api/scriptures/${encodeURIComponent(scriptureId)}/chapters/${encodeURIComponent(id)}`,
       {
         method: "DELETE",
         requireAuth: true,

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Mail, CheckCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { subscribeNewsletter } from '@/lib/cloudflare/contact';
 
 export function Newsletter() {
   const [email, setEmail] = useState('');
@@ -16,13 +17,14 @@ export function Newsletter() {
 
     setStatus('loading');
     try {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await subscribeNewsletter(email.trim());
       setStatus('success');
       setEmail('');
       toast.success('Subscribed to weekly wisdom notes.');
       setTimeout(() => setStatus('idle'), 3000);
-    } catch {
+    } catch (err: any) {
       setStatus('idle');
+      toast.error(err?.message || 'Could not subscribe right now. Please try again.');
     }
   };
 
