@@ -116,6 +116,7 @@
 
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
@@ -123,7 +124,8 @@
     font-family: var(--font-body);
     background: linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
     color: var(--text-color);
-    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: clip;
     transition: background-color 0.2s ease, color 0.2s ease;
     position: relative;
     touch-action: manipulation;

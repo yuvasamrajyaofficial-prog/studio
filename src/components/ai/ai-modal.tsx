@@ -38,7 +38,7 @@ export function AIModal() {
   const [messages, setMessages] = React.useState<Message[]>([
         {
       role: 'bot',
-      text: 'Namaste! I am Lola, your guide to cosmic knowledge. Ask me anything about scriptures, philosophy, or spiritual wisdom.',
+      text: 'Welcome! I am Lola, your universal study guide across world philosophy, spirituality, and classic books. What would you like to explore?',
     },
   ]);
 
@@ -58,15 +58,13 @@ export function AIModal() {
 
     const result = await getScriptureSummaryAction({
       scriptureContent: data.message,
-      era: "Kali", 
+      era: "Universal",
       category: "General Inquiry",
       userContext: user ? {
         name: user.displayName || undefined,
-        // We would ideally fetch the full profile here or have it in context, 
-        // but for now we'll just pass what we have from AuthUser
       } : undefined,
       pageContext: {
-        path: window.location.pathname,
+        path: `${window.location.pathname}${window.location.search}`,
         title: document.title
       }
     });
@@ -87,7 +85,7 @@ export function AIModal() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="w-[95vw] max-w-2xl h-[85vh] p-0 flex flex-col ai-modal-overlay">
+      <DialogContent className="w-[95vw] max-w-2xl h-[85dvh] max-h-[720px] p-0 flex flex-col ai-modal-overlay">
         <DialogHeader className="p-4 ai-modal-header-bg text-white rounded-t-lg">
           <DialogTitle className="flex items-center gap-2 text-xl font-headline">
             🌺 Lola AI - Ask Anything

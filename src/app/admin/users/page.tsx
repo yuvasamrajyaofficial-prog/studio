@@ -90,17 +90,17 @@ export default function UserManagement() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold text-foreground">User Management</h2>
-          <p className="text-muted-foreground">Manage user accounts, roles, karma, and soul profiles</p>
+          <h2 className="text-2xl sm:text-3xl font-bold text-foreground">User Management</h2>
+          <p className="text-sm text-muted-foreground">Manage reader accounts, roles, wisdom points, and profiles</p>
         </div>
-        <div className="flex gap-2">
-          <div className="relative">
+        <div className="flex gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-64">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input 
               placeholder="Search users..." 
-              className="pl-9 bg-muted/20 border-border/50 text-foreground w-64"
+              className="pl-9 bg-muted/20 border-border/50 text-foreground w-full"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -108,11 +108,11 @@ export default function UserManagement() {
         </div>
       </div>
 
-      <Card className="bg-card/50 border-border/50 text-foreground overflow-hidden">
+      <Card className="bg-card/50 border-border/50 text-foreground overflow-x-auto">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 gap-3">
             <Loader2 className="w-8 h-8 text-primary animate-spin" />
-            <p className="text-sm text-muted-foreground">Loading seekers from Cloudflare D1...</p>
+            <p className="text-sm text-muted-foreground">Loading readers...</p>
           </div>
         ) : (
           <Table>
@@ -120,7 +120,7 @@ export default function UserManagement() {
               <TableRow className="border-border/50 hover:bg-muted/20">
                 <TableHead className="text-muted-foreground">User</TableHead>
                 <TableHead className="text-muted-foreground">Role</TableHead>
-                <TableHead className="text-muted-foreground">Karma</TableHead>
+                <TableHead className="text-muted-foreground">Points</TableHead>
                 <TableHead className="text-muted-foreground">Status</TableHead>
                 <TableHead className="text-right text-muted-foreground">Actions</TableHead>
               </TableRow>
@@ -130,7 +130,7 @@ export default function UserManagement() {
                 <TableRow key={user.uid} className="border-border/50 hover:bg-muted/20">
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-medium text-foreground">{user.displayName || 'Anonymous Seeker'}</span>
+                      <span className="font-medium text-foreground">{user.displayName || 'Reader'}</span>
                       <span className="text-xs text-muted-foreground">{user.email || user.uid}</span>
                     </div>
                   </TableCell>

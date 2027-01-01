@@ -311,31 +311,32 @@ export default function AIGuidePage() {
         onDeleteChat={handleDeleteChat}
       />
 
-      <div className="flex-1 flex flex-col h-[100dvh]">
-        <div className="lg:hidden flex items-center gap-3 p-4 border-b border-border bg-card">
+      <div className="flex-1 flex flex-col h-full min-h-0 min-w-0">
+        <div className="lg:hidden flex items-center gap-3 p-3 sm:p-4 border-b border-border bg-card shrink-0">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setIsSidebarOpen(true)}
             className="text-muted-foreground hover:text-foreground"
+            aria-label="Open chat history"
           >
             <Menu className="w-5 h-5" />
           </Button>
-          <h1 className="text-lg font-bold text-foreground">AI Spiritual Guide</h1>
+          <h1 className="text-base sm:text-lg font-bold text-foreground truncate">AI Study Guide</h1>
         </div>
 
         {aiPaused && (
-          <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl bg-destructive/15 border border-destructive/30 text-sm flex items-center gap-2 text-destructive">
+          <div className="mx-3 sm:mx-4 mt-3 px-4 py-2.5 rounded-xl bg-destructive/15 border border-destructive/30 text-sm flex items-center gap-2 text-destructive shrink-0">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>AI Spiritual Guide is currently paused by an administrator.</span>
+            <span>AI Study Guide is currently paused by an administrator.</span>
           </div>
         )}
 
         {!initializing && hasApiKey === false && !aiPaused && (
-          <div className="mx-4 mt-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-amber-200">
-              <Key className="w-4 h-4 text-amber-400 shrink-0" />
-              Add your Gemini, OpenAI, or Claude API key to begin conversing with the AI Spiritual Guide.
+          <div className="mx-3 sm:mx-4 mt-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+            <span className="flex items-center gap-2 text-amber-900 dark:text-amber-200 text-xs sm:text-sm min-w-0">
+              <Key className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              Add your Gemini, OpenAI, or Claude API key to begin chatting.
             </span>
             <Button asChild size="sm" variant="outline" className="shrink-0">
               <Link href="/settings/ai">Configure Key</Link>
